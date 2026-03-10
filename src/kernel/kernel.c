@@ -14,6 +14,7 @@
 
 #include "types.h"
 #include "memory.h"
+#include "pmm.h"
 
 /* Color constants */
 #define VGA_BLACK   0x0
@@ -59,45 +60,58 @@ void print_hex(u32 value, char color) {
     print(buf, color);
 }
 
+/* Print a u32 as decimal */
+void print_dec(u32 value, char color) {
+    if (value == 0) {
+        print("0", color);
+        return;
+    }
+    char buf[11];
+    int i = 10;
+    buf[i] = '\0';
+    while (value > 0) {
+        buf[--i] = '0' + (value % 10);
+        value /= 10;
+    }
+    print(&buf[i], color);
+}
+
 void main(void) {
     clear_screen();
     print("Welcome to K_OS!\n", VGA_GREEN);
     print("Running in 32-bit protected mode.\n\n", VGA_WHITE);
 
-    /* Initialize the heap allocator */
+    /* Initialize subsystems — PMM first, then heap (heap needs PMM) */
+    pmm_init();
     heap_init();
 
     /* Show memory layout */
     print("Memory Layout:\n", VGA_CYAN);
 
-    print("  Kernel start:  ", VGA_WHITE);
+    print("  Kernel:  ", VGA_WHITE);
     print_hex((u32)&_kernel_start, VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    print("  Kernel end:    ", VGA_WHITE);
+    print(" - ", VGA_WHITE);
     print_hex((u32)&_kernel_end, VGA_YELLOW);
     print("\n", VGA_WHITE);
 
-    print("  Heap start:    ", VGA_WHITE);
-    print_hex((u32)&_kernel_end, VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    print("  Heap max:      ", VGA_WHITE);
-    print_hex(HEAP_MAX, VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    print("  Stack top:     ", VGA_WHITE);
+    print("  Stack:   ", VGA_WHITE);
+    print_hex(STACK_BOTTOM, VGA_YELLOW);
+    print(" - ", VGA_WHITE);
     print_hex(STACK_TOP, VGA_YELLOW);
     print("\n", VGA_WHITE);
 
-    print("  Stack bottom:  ", VGA_WHITE);
-    print_hex(STACK_BOTTOM, VGA_YELLOW);
-    print("\n\n", VGA_WHITE);
+    print("  PMM free: ", VGA_WHITE);
+    print_dec(pmm_free_pages(), VGA_YELLOW);
+    print(" pages (", VGA_WHITE);
+    print_dec(pmm_free_pages() * 4, VGA_YELLOW);
+    print(" KB)\n\n", VGA_WHITE);
 
-    /* Test the allocator */
-    print("Heap test:\n", VGA_CYAN);
+    /* Test kmalloc — first call triggers a PMM page allocation */
+    print("Heap test (kmalloc/kfree backed by PMM):\n", VGA_CYAN);
+
     void *a = kmalloc(64);
     void *b = kmalloc(128);
+    void *c = kmalloc(256);
 
     print("  kmalloc(64)  = ", VGA_WHITE);
     print_hex((u32)a, VGA_YELLOW);
@@ -107,11 +121,44 @@ void main(void) {
     print_hex((u32)b, VGA_YELLOW);
     print("\n", VGA_WHITE);
 
-    print("  Heap used:     ", VGA_WHITE);
-    print_hex(heap_used(), VGA_YELLOW);
+    print("  kmalloc(256) = ", VGA_WHITE);
+    print_hex((u32)c, VGA_YELLOW);
     print("\n", VGA_WHITE);
 
-    print("  Heap free:     ", VGA_WHITE);
-    print_hex(heap_free(), VGA_YELLOW);
+    print("  Heap used: ", VGA_WHITE);
+    print_dec(heap_used(), VGA_YELLOW);
+    print("  free: ", VGA_WHITE);
+    print_dec(heap_free(), VGA_YELLOW);
     print("\n", VGA_WHITE);
+
+    /* Free the middle block and allocate again — should reuse it */
+    print("  kfree(b)\n", VGA_CYAN);
+    kfree(b);
+
+    print("  Heap used: ", VGA_WHITE);
+    print_dec(heap_used(), VGA_YELLOW);
+    print("  free: ", VGA_WHITE);
+    print_dec(heap_free(), VGA_YELLOW);
+    print("\n", VGA_WHITE);
+
+    void *d = kmalloc(100);
+    print("  kmalloc(100) = ", VGA_WHITE);
+    print_hex((u32)d, VGA_YELLOW);
+    print("  (reused!)\n", VGA_WHITE);
+
+    /* Free everything */
+    kfree(a);
+    kfree(c);
+    kfree(d);
+
+    print("  kfree(a,c,d)\n", VGA_CYAN);
+    print("  Heap used: ", VGA_WHITE);
+    print_dec(heap_used(), VGA_YELLOW);
+    print("  free: ", VGA_WHITE);
+    print_dec(heap_free(), VGA_YELLOW);
+    print("\n", VGA_WHITE);
+
+    print("  PMM free: ", VGA_WHITE);
+    print_dec(pmm_free_pages(), VGA_YELLOW);
+    print(" pages\n", VGA_WHITE);
 }

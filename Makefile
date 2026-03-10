@@ -11,7 +11,7 @@ KERNEL_BIN = build/kernel.bin
 OS_IMAGE = build/k_os.bin
 
 # All kernel C sources
-KERNEL_C_SRCS = src/kernel/kernel.c src/kernel/memory.c
+KERNEL_C_SRCS = src/kernel/kernel.c src/kernel/memory.c src/kernel/pmm.c
 KERNEL_C_OBJS = $(patsubst src/kernel/%.c,build/%.o,$(KERNEL_C_SRCS))
 
 all: $(OS_IMAGE)
@@ -35,10 +35,13 @@ build/kernel_entry.o: src/kernel/kernel_entry.asm
 $(KERNEL_BIN): build/kernel_entry.o $(KERNEL_C_OBJS)
 	$(LD) $(LDFLAGS) -o $@ $^
 
-# Combine bootloader + kernel, pad to sector boundary
+# Combine bootloader + kernel.
+# Pad to 9KB (512 boot + 8KB kernel = 17 sectors).
+# The bootloader reads 16 sectors for the kernel, so the image must
+# be at least that big or the BIOS read will fail.
 $(OS_IMAGE): $(BOOT_BIN) $(KERNEL_BIN)
 	cat $^ > $@
-	truncate -s %512 $@
+	truncate -s 8704 $@
 
 run: $(OS_IMAGE)
 	$(QEMU) -drive format=raw,file=$(OS_IMAGE)

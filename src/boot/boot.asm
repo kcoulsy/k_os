@@ -20,7 +20,7 @@ call print_string
 
 ; --- Load kernel from disk into 0x1000 ---
 mov ah, 0x02    ; BIOS function: read sectors
-mov al, 3       ; Read 3 sectors (1.5KB — increase as kernel grows)
+mov al, 16      ; Read 16 sectors (8KB — room for kernel growth)
 mov ch, 0       ; Cylinder 0
 mov cl, 2       ; Start at sector 2 (right after this boot sector)
 mov dh, 0       ; Head 0
