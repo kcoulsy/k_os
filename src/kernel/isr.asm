@@ -62,6 +62,60 @@ isr_common:
     iret
 
 ; =============================================
+; System Call handler (vector 0x80)
+; =============================================
+; User-mode programs use "int 0x80" to invoke system calls.
+; Arguments: EAX=syscall#, EBX=arg1, ECX=arg2, EDX=arg3
+; Return value in EAX
+
+[extern syscall_handler]
+
+global syscall128
+syscall128:
+    ; CPU automatically pushed: SS, ESP, EFLAGS, CS, EIP (if from Ring 3)
+    ; CPU automatically pushed: EFLAGS, CS, EIP (if from Ring 0)
+    
+    ; Save all registers (pusha order: eax, ecx, edx, ebx, esp, ebp, esi, edi)
+    pusha
+    
+    ; Save segment registers
+    push ds
+    push es
+    push fs
+    push gs
+    
+    ; Load kernel data segment
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+    
+    ; Push syscall arguments in reverse order
+    push edx        ; arg3
+    push ecx        ; arg2
+    push ebx        ; arg1
+    push eax        ; syscall number
+    
+    ; Call C syscall handler
+    call syscall_handler
+    
+    ; Clean up arguments
+    add esp, 16
+    
+    ; Restore segment registers
+    pop gs
+    pop fs
+    pop es
+    pop ds
+    
+    ; Restore registers
+    popa
+    
+    ; Return from interrupt
+    iret
+
+; =============================================
 ; Hardware IRQ stubs (vectors 32-47)
 ; =============================================
 ; IRQs never push an error code. We push a dummy 0 and the IRQ number.

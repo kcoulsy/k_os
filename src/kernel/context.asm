@@ -161,3 +161,75 @@ set_esp:
     mov eax, [esp + 4]      ; Get parameter
     mov esp, eax            ; Set new ESP
     ret
+
+; =============================================
+; enter_user_mode - Switch from Ring 0 to Ring 3
+;
+; This function uses iret to transition from kernel mode to user mode.
+; The iret instruction expects the following on the stack:
+;   SS, ESP, EFLAGS, CS, EIP
+;
+; C prototype: void enter_user_mode(u32 user_eip, u32 user_esp);
+; Parameters:
+;   user_eip = entry point address in user space
+;   user_esp = user stack pointer
+; =============================================
+
+global enter_user_mode
+enter_user_mode:
+    ; Get parameters from stack
+    mov eax, [esp + 4]      ; user_eip
+    mov ebx, [esp + 8]      ; user_esp
+
+    ; Set up segments for user mode (Ring 3)
+    ; User data segment = 0x20, with RPL = 3
+    mov cx, 0x20 | 0x03
+    mov ds, cx
+    mov es, cx
+    mov fs, cx
+    mov gs, cx
+
+    ; Push user stack segment (SS) with RPL=3
+    push dword (0x20 | 0x03)
+
+    ; Push user stack pointer (ESP)
+    push ebx
+
+    ; Push EFLAGS with interrupts enabled (IF bit = 1)
+    ; EFLAGS = 0x202 (IF=1, reserved bit 1=1)
+    push dword 0x202
+
+    ; Push user code segment (CS) with RPL=3
+    ; User code segment = 0x18
+    push dword (0x18 | 0x03)
+
+    ; Push user entry point (EIP)
+    push eax
+
+    ; Clear registers for clean user environment
+    xor eax, eax
+    xor ebx, ebx
+    xor ecx, ecx
+    xor edx, edx
+    xor esi, esi
+    xor edi, edi
+    xor ebp, ebp
+
+    ; Perform the privilege transition!
+    ; This pops: EIP, CS, EFLAGS, ESP, SS
+    ; And enters Ring 3 at the specified entry point
+    iret
+
+; =============================================
+; tss_flush - Load TSS selector into TR register
+;
+; This must be called after setting up the TSS descriptor in GDT.
+; The TSS selector is 0x28 (5th entry in GDT).
+; =============================================
+
+global tss_flush
+tss_flush:
+    ; Load TSS selector (0x28) into TR register
+    mov ax, 0x28
+    ltr ax
+    ret

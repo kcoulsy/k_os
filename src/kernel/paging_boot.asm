@@ -45,6 +45,10 @@ section .text
 ; Sets up paging and jumps to higher half
 ; ============================================
 paging_pre_main:
+    ; Debug: Write 'P' (Paging setup starting)
+    mov byte [0xB8002], 'P'
+    mov byte [0xB8003], 0x0A
+    
     ; Save current ESP (we'll need it after enabling paging)
     mov ebx, esp
     
@@ -94,9 +98,17 @@ paging_pre_main:
     mov cr3, eax
     
     ; Step 6: Enable paging (set PG bit in CR0)
+    ; Debug: Write '0' before enabling paging
+    mov byte [0xB8004], '0'
+    mov byte [0xB8005], 0x0A
+    
     mov eax, cr0
     or eax, 0x80000000      ; PG bit (bit 31)
     mov cr0, eax
+    
+    ; Debug: Write '1' after enabling paging
+    mov byte [0xB8006], '1'
+    mov byte [0xB8007], 0x0A
     
     ; Step 7: Jump to higher half
     ; Calculate jump address: current_address - 0x00000000 + KERNEL_VIRTUAL_BASE
@@ -107,6 +119,10 @@ paging_pre_main:
 ; Now running in higher half (0xC0000000+)
 ; ============================================
 higher_half:
+    ; Debug: Write 'H' (Higher half reached)
+    mov byte [0xC00B8008], 'H'
+    mov byte [0xC00B8009], 0x0A
+    
     ; Adjust stack pointer to higher half
     ; Old ESP was in low memory, add kernel base
     add esp, KERNEL_VIRTUAL_BASE
@@ -126,6 +142,8 @@ higher_half:
     rep stosb
     
     ; Step 10: Call main!
+    ; Debug: Write 'M' to VGA before calling main
+    mov dword [0xC00B8000], 0x0A4D  ; 'M' in green
     call main
     
     ; If main returns, hang

@@ -61,6 +61,52 @@ gdt_data:
     db 11001111b ; Flags + Limit bits 16-19 (same as code)
     db 0x00      ; Base bits 24-31
 
+; --- Ring 3 Code segment descriptor ---
+; User-mode code segment with DPL=3 (ring 3)
+gdt_user_code:
+    dw 0xFFFF    ; Limit bits 0-15
+    dw 0x0000    ; Base bits 0-15
+    db 0x00      ; Base bits 16-23
+    db 11111010b ; Access byte:
+                 ;   1 = present
+                 ;   11 = ring 3 (DPL)
+                 ;   1 = descriptor type
+                 ;   1 = executable (code segment)
+                 ;   0 = direction (grows up)
+                 ;   1 = readable
+                 ;   0 = accessed
+    db 11001111b ; Flags + Limit bits 16-19 (same as kernel code)
+    db 0x00      ; Base bits 24-31
+
+; --- Ring 3 Data segment descriptor ---
+; User-mode data segment with DPL=3 (ring 3)
+gdt_user_data:
+    dw 0xFFFF    ; Limit bits 0-15
+    dw 0x0000    ; Base bits 0-15
+    db 0x00      ; Base bits 16-23
+    db 11110010b ; Access byte:
+                 ;   1 = present
+                 ;   11 = ring 3 (DPL)
+                 ;   1 = descriptor type
+                 ;   0 = not executable (data segment)
+                 ;   0 = direction
+                 ;   1 = writable
+                 ;   0 = accessed
+    db 11001111b ; Flags + Limit bits 16-19
+    db 0x00      ; Base bits 24-31
+
+; --- TSS (Task State Segment) descriptor ---
+; This is a system segment, not a code/data segment.
+; It will be updated at runtime with the actual TSS address.
+; Access byte: 0x89 = Present=1, DPL=0, Type=1001 (32-bit TSS available)
+gdt_tss:
+    dw 0x0067    ; Limit = sizeof(TSS) - 1 = 103 (0x67)
+    dw 0x0000    ; Base bits 0-15 (filled by tss_init)
+    db 0x00      ; Base bits 16-23 (filled by tss_init)
+    db 10001001b ; Access byte: Present=1, DPL=0, Type=TSS (1001)
+    db 01000000b ; Flags: 32-bit, limit bits 16-19
+    db 0x00      ; Base bits 24-31 (filled by tss_init)
+
 gdt_end:
 
 ; --- GDT descriptor ---
@@ -73,5 +119,8 @@ gdt_descriptor:
 ; Constants for the segment offsets.
 ; When we load a segment register in protected mode, we give it the
 ; offset into the GDT (not a memory address like in real mode).
-CODE_SEG equ gdt_code - gdt_start  ; = 0x08 (8 bytes in)
-DATA_SEG equ gdt_data - gdt_start  ; = 0x10 (16 bytes in)
+CODE_SEG equ gdt_code - gdt_start            ; = 0x08 (8 bytes in)
+DATA_SEG equ gdt_data - gdt_start            ; = 0x10 (16 bytes in)
+USER_CODE_SEG equ gdt_user_code - gdt_start  ; = 0x18 (24 bytes in)
+USER_DATA_SEG equ gdt_user_data - gdt_start  ; = 0x20 (32 bytes in)
+TSS_SEG equ gdt_tss - gdt_start              ; = 0x28 (40 bytes in)

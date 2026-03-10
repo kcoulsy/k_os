@@ -48,6 +48,9 @@ extern void isr8(void);
 extern void isr13(void);
 extern void isr14(void);
 
+/* Syscall stub from isr.asm */
+extern void syscall128(void);
+
 /* IRQ stubs from isr.asm */
 extern void irq0(void);
 extern void irq1(void);
@@ -204,6 +207,9 @@ void idt_init(void) {
     idt_set_gate(45, (u32)irq13, KERNEL_CS, 0x8E);
     idt_set_gate(46, (u32)irq14, KERNEL_CS, 0x8E);
     idt_set_gate(47, (u32)irq15, KERNEL_CS, 0x8E);
+
+    /* System call vector 0x80 (0xEF = present, DPL=3, interrupt gate) */
+    idt_set_gate(0x80, (u32)syscall128, KERNEL_CS, 0xEF);
 
     /* Load the IDT */
     idt_descriptor.limit = sizeof(idt) - 1;

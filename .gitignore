@@ -1,4 +1,6 @@
 build/*
 !build/.gitkeep
 .claude/
-tools/
+tools/i686-elf*
+.ruff_cache
+/nul

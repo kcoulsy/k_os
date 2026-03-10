@@ -21,6 +21,11 @@ extern paging_pre_main
 
 ; Entry point - called by bootloader at 0x1000
 kernel_start:
+    ; IMMEDIATE DEBUG: Write 'E' to screen at physical address
+    ; This tells us the kernel entry point was reached
+    mov byte [0xB8000], 'E'
+    mov byte [0xB8001], 0x0E  ; Yellow on black
+    
     ; Immediately jump to paging setup
     ; paging_pre_main will:
     ;   - Setup page tables

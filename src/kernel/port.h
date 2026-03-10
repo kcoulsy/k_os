@@ -29,6 +29,18 @@ static inline void outb(u16 port, u8 data) {
     __asm__ volatile("outb %0, %1" : : "a"(data), "Nd"(port));
 }
 
+/* Read a word (16-bit) from an I/O port */
+static inline u16 inw(u16 port) {
+    u16 result;
+    __asm__ volatile("inw %1, %0" : "=a"(result) : "Nd"(port));
+    return result;
+}
+
+/* Write a word (16-bit) to an I/O port */
+static inline void outw(u16 port, u16 data) {
+    __asm__ volatile("outw %0, %1" : : "a"(data), "Nd"(port));
+}
+
 /* Brief delay — some old hardware needs a pause between I/O operations.
  * Writing to port 0x80 (POST code port) is a common trick. */
 static inline void io_wait(void) {
