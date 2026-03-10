@@ -4,9 +4,9 @@
  * The bootstrap assembly sets up page tables to map 0xC0000000 -> 0x00000000.
  *
  * Virtual memory map:
- *   0xC0000000 - 0xC0000FFF : First 4KB (not used by kernel)
- *   0xC0001000              : Kernel start (actual entry point)
- *   0xC0001000 - .text      : Code
+ *   0xC0000000 - 0xC000FFFF : First 64KB (not used by kernel)
+ *   0xC0010000              : Kernel start (actual entry point)
+ *   0xC0010000 - .text      : Code
  *              ... .rodata   : Read-only data
  *              ... .data     : Initialized data
  *              ... .bss      : Uninitialized data (zeroed)
@@ -15,14 +15,14 @@
  *   0xC00B8000              : VGA text buffer (virtual address)
  *
  * Physical memory map (at boot):
- *   0x01000                 : Kernel loaded here by bootloader
- *   0x01000 - _kernel_end   : Kernel image
+ *   0x10000                 : Kernel loaded here by bootloader
+ *   0x10000 - _kernel_end   : Kernel image
  */
 ENTRY(main)
 
 SECTIONS {
     /* Higher half kernel base address */
-    . = 0xC0001000;
+    . = 0xC0010000;
 
     _kernel_start = .;
 

@@ -1,9 +1,9 @@
 ; kernel_entry.asm
 ;
 ; Entry point from the bootloader.
-; We arrive here in 32-bit protected mode at physical address 0x1000.
-; 
-; CRITICAL: We are NOT at the linked address yet (0xC0001000).
+; We arrive here in 32-bit protected mode at physical address 0x10000.
+;
+; CRITICAL: We are NOT at the linked address yet (0xC0010000).
 ; We must enable paging first to access the higher half.
 ;
 ; Flow:

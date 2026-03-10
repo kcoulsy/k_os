@@ -1,6 +1,6 @@
 ; paging_boot.asm - Bootstrap page table setup for higher half kernel
 ;
-; This runs BEFORE any C code. We are at 0x1000 physical.
+; This runs BEFORE any C code. We are at 0x10000 physical.
 ; Steps:
 ;   1. Allocate page directory and page tables in low memory
 ;   2. Identity map first 4MB (0x00000000 -> 0x003FFFFF)

@@ -66,7 +66,7 @@ $(OS_IMAGE): $(BOOT_BIN) $(KERNEL_BIN)
 	truncate -s 33280 $@
 
 run: $(OS_IMAGE)
-	$(QEMU) -drive format=raw,file=$(OS_IMAGE),index=0,if=floppy -drive format=raw,file=images/disk.img,index=1,if=ide
+	$(QEMU) -drive format=raw,file=$(OS_IMAGE),if=floppy,index=0 -drive format=raw,file=images/disk.img,if=ide,index=1 -boot a
 
 clean:
 	rm -rf build
