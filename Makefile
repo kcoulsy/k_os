@@ -1,16 +1,17 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -std=c11
-SRC = src/main.c
-OUT = build/k_os
+ASM = nasm
+QEMU = qemu-system-i386
 
-all: $(OUT)
+BOOT_SRC = src/boot.asm
+BOOT_BIN = build/boot.bin
 
-$(OUT): $(SRC)
+all: $(BOOT_BIN)
+
+$(BOOT_BIN): $(BOOT_SRC)
 	@mkdir -p build
-	$(CC) $(CFLAGS) -o $(OUT) $(SRC)
+	$(ASM) -f bin $< -o $@
 
-run: $(OUT)
-	@./$(OUT)
+run: $(BOOT_BIN)
+	$(QEMU) -drive format=raw,file=$(BOOT_BIN)
 
 clean:
 	rm -rf build
