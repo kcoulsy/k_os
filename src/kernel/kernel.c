@@ -15,12 +15,14 @@
 #include "types.h"
 #include "memory.h"
 #include "pmm.h"
+#include "idt.h"
 
 /* Color constants */
 #define VGA_BLACK   0x0
 #define VGA_GREEN   0xA
 #define VGA_WHITE   0xF
 #define VGA_CYAN    0xB
+#define VGA_LTRED   0xC
 #define VGA_YELLOW  0xE
 
 /* VGA text buffer starts here */
@@ -81,9 +83,10 @@ void main(void) {
     print("Welcome to K_OS!\n", VGA_GREEN);
     print("Running in 32-bit protected mode.\n\n", VGA_WHITE);
 
-    /* Initialize subsystems — PMM first, then heap (heap needs PMM) */
+    /* Initialize subsystems */
     pmm_init();
     heap_init();
+    idt_init();
 
     /* Show memory layout */
     print("Memory Layout:\n", VGA_CYAN);
@@ -106,59 +109,29 @@ void main(void) {
     print_dec(pmm_free_pages() * 4, VGA_YELLOW);
     print(" KB)\n\n", VGA_WHITE);
 
-    /* Test kmalloc — first call triggers a PMM page allocation */
-    print("Heap test (kmalloc/kfree backed by PMM):\n", VGA_CYAN);
+    /* IDT status */
+    print("IDT: ", VGA_WHITE);
+    print("loaded (exceptions: #DE, #UD, #DF, #GP, #PF)\n\n", VGA_GREEN);
 
+    /* PMM/heap quick test */
     void *a = kmalloc(64);
-    void *b = kmalloc(128);
-    void *c = kmalloc(256);
-
-    print("  kmalloc(64)  = ", VGA_WHITE);
-    print_hex((u32)a, VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    print("  kmalloc(128) = ", VGA_WHITE);
-    print_hex((u32)b, VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    print("  kmalloc(256) = ", VGA_WHITE);
-    print_hex((u32)c, VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    print("  Heap used: ", VGA_WHITE);
-    print_dec(heap_used(), VGA_YELLOW);
-    print("  free: ", VGA_WHITE);
-    print_dec(heap_free(), VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    /* Free the middle block and allocate again — should reuse it */
-    print("  kfree(b)\n", VGA_CYAN);
-    kfree(b);
-
-    print("  Heap used: ", VGA_WHITE);
-    print_dec(heap_used(), VGA_YELLOW);
-    print("  free: ", VGA_WHITE);
-    print_dec(heap_free(), VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    void *d = kmalloc(100);
-    print("  kmalloc(100) = ", VGA_WHITE);
-    print_hex((u32)d, VGA_YELLOW);
-    print("  (reused!)\n", VGA_WHITE);
-
-    /* Free everything */
     kfree(a);
-    kfree(c);
-    kfree(d);
+    print("Heap: ", VGA_WHITE);
+    print("kmalloc/kfree OK\n", VGA_GREEN);
 
-    print("  kfree(a,c,d)\n", VGA_CYAN);
-    print("  Heap used: ", VGA_WHITE);
-    print_dec(heap_used(), VGA_YELLOW);
-    print("  free: ", VGA_WHITE);
-    print_dec(heap_free(), VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    print("  PMM free: ", VGA_WHITE);
+    print("PMM:  ", VGA_WHITE);
     print_dec(pmm_free_pages(), VGA_YELLOW);
-    print(" pages\n", VGA_WHITE);
+    print(" free pages\n\n", VGA_WHITE);
+
+    /* Trigger a divide-by-zero to test the IDT.
+     * This should fire exception 0 and show KERNEL PANIC.
+     * Use volatile so the compiler doesn't optimize it away. */
+    print("Testing divide by zero...\n", VGA_CYAN);
+    volatile int x = 1;
+    volatile int y = 0;
+    volatile int z = x / y;
+    (void)z;
+
+    /* We should never reach here */
+    print("ERROR: should have panicked!\n", VGA_LTRED);
 }

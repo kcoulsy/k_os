@@ -11,8 +11,11 @@ KERNEL_BIN = build/kernel.bin
 OS_IMAGE = build/k_os.bin
 
 # All kernel C sources
-KERNEL_C_SRCS = src/kernel/kernel.c src/kernel/memory.c src/kernel/pmm.c
+KERNEL_C_SRCS = src/kernel/kernel.c src/kernel/memory.c src/kernel/pmm.c src/kernel/idt.c
 KERNEL_C_OBJS = $(patsubst src/kernel/%.c,build/%.o,$(KERNEL_C_SRCS))
+
+# Assembly objects (besides kernel_entry)
+KERNEL_ASM_OBJS = build/isr.o
 
 all: $(OS_IMAGE)
 
@@ -26,13 +29,18 @@ build/%.o: src/kernel/%.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -c $< -o $@
 
+# Kernel assembly sources
+build/isr.o: src/kernel/isr.asm
+	@mkdir -p build
+	$(ASM) -f elf32 $< -o $@
+
 # Kernel entry point
 build/kernel_entry.o: src/kernel/kernel_entry.asm
 	@mkdir -p build
 	$(ASM) -f elf32 $< -o $@
 
 # Link kernel
-$(KERNEL_BIN): build/kernel_entry.o $(KERNEL_C_OBJS)
+$(KERNEL_BIN): build/kernel_entry.o $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 	$(LD) $(LDFLAGS) -o $@ $^
 
 # Combine bootloader + kernel.
