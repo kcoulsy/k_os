@@ -6,7 +6,7 @@ BOOT_BIN = build/boot.bin
 
 all: $(BOOT_BIN)
 
-$(BOOT_BIN): $(BOOT_SRC)
+$(BOOT_BIN): $(BOOT_SRC) src/gdt.asm
 	@mkdir -p build
 	$(ASM) -f bin $< -o $@
 
