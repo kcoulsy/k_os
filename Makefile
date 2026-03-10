@@ -12,11 +12,12 @@ OS_IMAGE = build/k_os.bin
 
 # All kernel C sources
 KERNEL_C_SRCS = src/kernel/kernel.c src/kernel/memory.c src/kernel/pmm.c src/kernel/idt.c \
-                src/kernel/pic.c src/kernel/timer.c src/kernel/keyboard.c
+                src/kernel/pic.c src/kernel/timer.c src/kernel/keyboard.c \
+                src/kernel/paging.c src/kernel/vmm.c
 KERNEL_C_OBJS = $(patsubst src/kernel/%.c,build/%.o,$(KERNEL_C_SRCS))
 
 # Assembly objects (besides kernel_entry)
-KERNEL_ASM_OBJS = build/isr.o
+KERNEL_ASM_OBJS = build/isr.o build/paging_boot.o
 
 all: $(OS_IMAGE)
 
@@ -32,6 +33,10 @@ build/%.o: src/kernel/%.c
 
 # Kernel assembly sources
 build/isr.o: src/kernel/isr.asm
+	@mkdir -p build
+	$(ASM) -f elf32 $< -o $@
+
+build/paging_boot.o: src/kernel/paging_boot.asm
 	@mkdir -p build
 	$(ASM) -f elf32 $< -o $@
 

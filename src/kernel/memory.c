@@ -15,16 +15,18 @@
  */
 
 #include "memory.h"
+#include "vmm.h"
+#include "paging.h"
 #include "pmm.h"
 
 /* Head of the block list */
 static block_header_t *heap_head = NULL;
 
-/* Request a new page from the PMM and add it as a free block.
- * Returns the new block, or NULL if out of physical memory. */
+/* Request a new page from the VMM and add it as a free block.
+ * Returns the new block, or NULL if out of memory. */
 static block_header_t *expand_heap(void) {
-    u32 page = pmm_alloc();
-    if (page == 0)
+    void *page = vmm_alloc_and_map(1, PAGE_PRESENT | PAGE_RW);
+    if (page == NULL)
         return NULL;
 
     block_header_t *block = (block_header_t *)page;
@@ -83,6 +85,9 @@ static void merge_free_blocks(void) {
 
 void heap_init(void) {
     heap_head = NULL;
+    /* Initialize VMM first */
+    extern void vmm_init(void);
+    vmm_init();
     /* First kmalloc call will trigger expand_heap automatically */
 }
 

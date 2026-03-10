@@ -1,22 +1,34 @@
 ; kernel_entry.asm
 ;
-; First code that runs when we jump to the kernel.
-; 1. Zeros BSS (uninitialized globals must start at 0)
-; 2. Calls main() in kernel.c
-; 3. Hangs forever if main returns
+; Entry point from the bootloader.
+; We arrive here in 32-bit protected mode at physical address 0x1000.
+; 
+; CRITICAL: We are NOT at the linked address yet (0xC0001000).
+; We must enable paging first to access the higher half.
+;
+; Flow:
+;   1. Jump to paging_pre_main (in paging_boot.asm)
+;   2. paging_pre_main sets up page tables
+;   3. paging_pre_main enables paging
+;   4. paging_pre_main jumps to higher half
+;   5. paging_pre_main zeros BSS
+;   6. paging_pre_main calls main()
 
 [bits 32]
-[extern main]
-[extern _bss_start]
-[extern _bss_end]
 
-; --- Zero the BSS section ---
-mov edi, _bss_start
-mov ecx, _bss_end
-sub ecx, edi        ; ecx = number of bytes to zero
-xor al, al
-rep stosb           ; memset(bss_start, 0, bss_size)
+; Import the paging bootstrap function
+extern paging_pre_main
 
-; --- Call the kernel ---
-call main
-jmp $               ; Hang forever
+; Entry point - called by bootloader at 0x1000
+kernel_start:
+    ; Immediately jump to paging setup
+    ; paging_pre_main will:
+    ;   - Setup page tables
+    ;   - Enable paging
+    ;   - Jump to higher half
+    ;   - Zero BSS
+    ;   - Call main()
+    jmp paging_pre_main
+
+; Hang forever (should never reach here)
+jmp $

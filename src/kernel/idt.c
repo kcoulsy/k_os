@@ -10,6 +10,7 @@
 #include "pic.h"
 #include "timer.h"
 #include "keyboard.h"
+#include "paging.h"
 
 /* From kernel.c */
 extern void print(const char *str, char color);

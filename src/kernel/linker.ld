@@ -1,23 +1,28 @@
 /* linker.ld - Tells the linker how to lay out the kernel binary.
  *
- * Key point: the kernel gets loaded to address 0x1000 by the bootloader,
- * so all addresses must be relative to that.
+ * Higher Half Kernel: Kernel is linked at 0xC0000000 but loaded at 0x1000.
+ * The bootstrap assembly sets up page tables to map 0xC0000000 -> 0x00000000.
  *
- * Memory map:
- *   0x01000            Kernel start (loaded by bootloader)
- *   0x01000 - .text    Code
- *          ... .rodata  Read-only data
- *          ... .data    Initialized data
- *          ... .bss     Uninitialized data (zeroed)
- *   _kernel_end        First free byte after kernel
- *   _kernel_end - 0x7FFFF  Heap (grows up)
- *   0x80000 - 0x8FFFF  Stack (grows down, ESP starts at 0x90000)
- *   0xB8000            VGA text buffer
+ * Virtual memory map:
+ *   0xC0000000 - 0xC0000FFF : First 4KB (not used by kernel)
+ *   0xC0001000              : Kernel start (actual entry point)
+ *   0xC0001000 - .text      : Code
+ *              ... .rodata   : Read-only data
+ *              ... .data     : Initialized data
+ *              ... .bss      : Uninitialized data (zeroed)
+ *   _kernel_end             : First free byte after kernel
+ *   0xC0100000 - 0xC8000000 : Kernel heap
+ *   0xC00B8000              : VGA text buffer (virtual address)
+ *
+ * Physical memory map (at boot):
+ *   0x01000                 : Kernel loaded here by bootloader
+ *   0x01000 - _kernel_end   : Kernel image
  */
 ENTRY(main)
 
 SECTIONS {
-    . = 0x1000;
+    /* Higher half kernel base address */
+    . = 0xC0001000;
 
     _kernel_start = .;
 

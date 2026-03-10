@@ -15,6 +15,7 @@
 #include "types.h"
 #include "memory.h"
 #include "pmm.h"
+#include "paging.h"
 #include "idt.h"
 #include "pic.h"
 #include "timer.h"
@@ -85,6 +86,7 @@ void main(void) {
 
     /* Initialize subsystems in dependency order */
     pmm_init();
+    paging_init();
     heap_init();
     idt_init();
     pic_init();
