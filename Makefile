@@ -3,25 +3,45 @@ CC = tools/i686-elf/bin/i686-elf-gcc
 LD = tools/i686-elf/bin/i686-elf-ld
 QEMU = qemu-system-i386
 
-CFLAGS = -ffreestanding -Wall -Wextra -std=c11 -Isrc/kernel
-LDFLAGS = -T src/kernel/linker.ld --oformat binary
+CFLAGS = -ffreestanding -Wall -Wextra -std=c11 \
+         -Isrc/include -Isrc/kernel -Isrc/mm -Isrc/arch \
+         -Isrc/drivers -Isrc/fs -Isrc/proc -Isrc/display \
+         -Isrc/shell -Isrc/lib
+LDFLAGS = -T linker.ld --oformat binary
 
 BOOT_BIN = build/boot.bin
 KERNEL_BIN = build/kernel.bin
 OS_IMAGE = build/k_os.bin
 
-# All kernel C sources
-KERNEL_C_SRCS = src/kernel/kernel.c src/kernel/memory.c src/kernel/pmm.c src/kernel/idt.c \
-                src/kernel/pic.c src/kernel/timer.c src/kernel/keyboard.c \
-                src/kernel/paging.c src/kernel/vmm.c \
-                src/kernel/process.c src/kernel/scheduler.c src/kernel/user_tasks.c \
-                src/kernel/tss.c src/kernel/syscall.c \
-                src/kernel/ata.c src/kernel/block.c src/kernel/partition.c \
-                src/kernel/fat32.c src/kernel/vfs.c src/kernel/elf.c
-KERNEL_C_OBJS = $(patsubst src/kernel/%.c,build/%.o,$(KERNEL_C_SRCS))
+# Kernel C sources by subsystem
+KERNEL_C_SRCS = src/kernel/main.c
 
-# Assembly objects (besides kernel_entry)
-KERNEL_ASM_OBJS = build/isr.o build/paging_boot.o build/context.o
+MM_C_SRCS = src/mm/pmm.c src/mm/memory.c src/mm/paging.c src/mm/vmm.c
+
+ARCH_C_SRCS = src/arch/idt.c src/arch/pic.c src/arch/tss.c src/arch/syscall.c
+
+DRIVER_C_SRCS = src/drivers/timer.c src/drivers/keyboard.c src/drivers/ata.c
+
+FS_C_SRCS = src/fs/vfs.c src/fs/fat32.c src/fs/block.c src/fs/partition.c
+
+PROC_C_SRCS = src/proc/process.c src/proc/scheduler.c src/proc/tasks.c \
+              src/proc/user_tasks.c src/proc/elf.c
+
+DISPLAY_C_SRCS = src/display/vga_text.c src/display/console.c
+
+SHELL_C_SRCS = src/shell/shell.c
+
+LIB_C_SRCS = src/lib/string.c
+
+ALL_C_SRCS = $(KERNEL_C_SRCS) $(MM_C_SRCS) $(ARCH_C_SRCS) $(DRIVER_C_SRCS) \
+             $(FS_C_SRCS) $(PROC_C_SRCS) $(DISPLAY_C_SRCS) $(SHELL_C_SRCS) \
+             $(LIB_C_SRCS)
+
+# Generate object file paths: src/X/Y.c -> build/X/Y.o
+ALL_C_OBJS = $(patsubst src/%.c,build/%.o,$(ALL_C_SRCS))
+
+# Assembly objects
+KERNEL_ASM_OBJS = build/arch/isr.o build/kernel/paging_boot.o build/arch/context.o
 
 all: $(OS_IMAGE)
 
@@ -30,31 +50,31 @@ $(BOOT_BIN): src/boot/boot.asm src/boot/gdt.asm
 	@mkdir -p build
 	$(ASM) -f bin $< -o $@
 
-# Kernel C sources
-build/%.o: src/kernel/%.c
-	@mkdir -p build
+# Generic rule: compile any C source under src/ into build/
+build/%.o: src/%.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# Kernel assembly sources
-build/isr.o: src/kernel/isr.asm
-	@mkdir -p build
+# Assembly sources
+build/arch/isr.o: src/arch/isr.asm
+	@mkdir -p build/arch
 	$(ASM) -f elf32 $< -o $@
 
-build/paging_boot.o: src/kernel/paging_boot.asm
-	@mkdir -p build
+build/kernel/paging_boot.o: src/kernel/paging_boot.asm
+	@mkdir -p build/kernel
 	$(ASM) -f elf32 $< -o $@
 
-build/context.o: src/kernel/context.asm
-	@mkdir -p build
+build/arch/context.o: src/arch/context.asm
+	@mkdir -p build/arch
 	$(ASM) -f elf32 $< -o $@
 
 # Kernel entry point
-build/kernel_entry.o: src/kernel/kernel_entry.asm
-	@mkdir -p build
+build/kernel/kernel_entry.o: src/kernel/kernel_entry.asm
+	@mkdir -p build/kernel
 	$(ASM) -f elf32 $< -o $@
 
 # Link kernel
-$(KERNEL_BIN): build/kernel_entry.o $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
+$(KERNEL_BIN): build/kernel/kernel_entry.o $(ALL_C_OBJS) $(KERNEL_ASM_OBJS)
 	$(LD) $(LDFLAGS) -o $@ $^
 
 # Combine bootloader + kernel.
