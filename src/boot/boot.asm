@@ -9,18 +9,23 @@
 ; BIOS puts the boot drive number in DL. Save it before we clobber it.
 mov [boot_drive], dl
 
+; Set up segments for BIOS calls
+xor ax, ax
+mov es, ax
+mov ds, ax
+
 ; --- Print boot message ---
 mov si, msg
 call print_string
 
 ; --- Load kernel from disk into 0x1000 ---
 mov ah, 0x02    ; BIOS function: read sectors
-mov al, 1       ; Read 1 sector (increase when kernel grows)
+mov al, 3       ; Read 3 sectors (1.5KB — increase as kernel grows)
 mov ch, 0       ; Cylinder 0
 mov cl, 2       ; Start at sector 2 (right after this boot sector)
 mov dh, 0       ; Head 0
 mov dl, [boot_drive] ; Use the drive BIOS booted us from
-mov bx, 0x1000  ; Load kernel to address 0x1000
+mov bx, 0x1000  ; Load kernel to ES:BX = 0x0000:0x1000
 int 0x13
 jc disk_error
 

@@ -2,23 +2,45 @@
  *
  * Key point: the kernel gets loaded to address 0x1000 by the bootloader,
  * so all addresses must be relative to that.
+ *
+ * Memory map:
+ *   0x01000            Kernel start (loaded by bootloader)
+ *   0x01000 - .text    Code
+ *          ... .rodata  Read-only data
+ *          ... .data    Initialized data
+ *          ... .bss     Uninitialized data (zeroed)
+ *   _kernel_end        First free byte after kernel
+ *   _kernel_end - 0x7FFFF  Heap (grows up)
+ *   0x80000 - 0x8FFFF  Stack (grows down, ESP starts at 0x90000)
+ *   0xB8000            VGA text buffer
  */
 ENTRY(main)
 
 SECTIONS {
-    /* Start at the address where the bootloader loads us */
     . = 0x1000;
 
-    /* Code comes first — kernel_entry.asm must be at the very start
-       so it's the first thing that executes */
-    .text : { *(.text) }
+    _kernel_start = .;
 
-    /* Read-only data (string literals, etc) */
-    .rodata : { *(.rodata) }
+    .text : {
+        *(.text)
+    }
 
-    /* Initialized global variables */
-    .data : { *(.data) }
+    .rodata : {
+        *(.rodata*)
+    }
 
-    /* Uninitialized globals (zeroed out) */
-    .bss : { *(.bss) }
+    .data : {
+        *(.data)
+    }
+
+    .bss : {
+        _bss_start = .;
+        *(.bss)
+        *(COMMON)
+        _bss_end = .;
+    }
+
+    /* Align to 4-byte boundary so heap starts cleanly */
+    . = ALIGN(4);
+    _kernel_end = .;
 }

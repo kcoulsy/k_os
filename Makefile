@@ -3,12 +3,16 @@ CC = tools/i686-elf/bin/i686-elf-gcc
 LD = tools/i686-elf/bin/i686-elf-ld
 QEMU = qemu-system-i386
 
-CFLAGS = -ffreestanding -Wall -Wextra -std=c11
+CFLAGS = -ffreestanding -Wall -Wextra -std=c11 -Isrc/kernel
 LDFLAGS = -T src/kernel/linker.ld --oformat binary
 
 BOOT_BIN = build/boot.bin
 KERNEL_BIN = build/kernel.bin
 OS_IMAGE = build/k_os.bin
+
+# All kernel C sources
+KERNEL_C_SRCS = src/kernel/kernel.c src/kernel/memory.c
+KERNEL_C_OBJS = $(patsubst src/kernel/%.c,build/%.o,$(KERNEL_C_SRCS))
 
 all: $(OS_IMAGE)
 
@@ -17,8 +21,8 @@ $(BOOT_BIN): src/boot/boot.asm src/boot/gdt.asm
 	@mkdir -p build
 	$(ASM) -f bin $< -o $@
 
-# Kernel C code
-build/kernel.o: src/kernel/kernel.c
+# Kernel C sources
+build/%.o: src/kernel/%.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -28,7 +32,7 @@ build/kernel_entry.o: src/kernel/kernel_entry.asm
 	$(ASM) -f elf32 $< -o $@
 
 # Link kernel
-$(KERNEL_BIN): build/kernel_entry.o build/kernel.o
+$(KERNEL_BIN): build/kernel_entry.o $(KERNEL_C_OBJS)
 	$(LD) $(LDFLAGS) -o $@ $^
 
 # Combine bootloader + kernel, pad to sector boundary

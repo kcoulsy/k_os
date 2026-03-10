@@ -1,13 +1,22 @@
 ; kernel_entry.asm
 ;
-; This is the very first code that runs when we jump to the kernel.
-; Its only job: call main() in our C code.
-; We need this because the linker doesn't know to start at main —
-; it just starts at the beginning of the binary. So we put this
-; at the beginning and it calls main for us.
+; First code that runs when we jump to the kernel.
+; 1. Zeros BSS (uninitialized globals must start at 0)
+; 2. Calls main() in kernel.c
+; 3. Hangs forever if main returns
 
 [bits 32]
-[extern main]       ; Tell NASM that 'main' is defined elsewhere (in kernel.c)
+[extern main]
+[extern _bss_start]
+[extern _bss_end]
 
-call main           ; Call our C kernel's main function
-jmp $               ; If main ever returns, hang forever
+; --- Zero the BSS section ---
+mov edi, _bss_start
+mov ecx, _bss_end
+sub ecx, edi        ; ecx = number of bytes to zero
+xor al, al
+rep stosb           ; memset(bss_start, 0, bss_size)
+
+; --- Call the kernel ---
+call main
+jmp $               ; Hang forever
