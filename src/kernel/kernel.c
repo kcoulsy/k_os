@@ -16,6 +16,9 @@
 #include "memory.h"
 #include "pmm.h"
 #include "idt.h"
+#include "pic.h"
+#include "timer.h"
+#include "keyboard.h"
 
 /* Color constants */
 #define VGA_BLACK   0x0
@@ -39,7 +42,6 @@ void print(const char *str, char color) {
     static int offset = 0;
     for (int i = 0; str[i] != '\0'; i++) {
         if (str[i] == '\n') {
-            /* Move to start of next row (each row = 80 chars * 2 bytes) */
             offset = (offset / 160 + 1) * 160;
             continue;
         }
@@ -49,9 +51,8 @@ void print(const char *str, char color) {
     }
 }
 
-/* Print a u32 as hex (e.g., 0x0001A000) */
 void print_hex(u32 value, char color) {
-    char buf[11]; /* "0x" + 8 hex digits + null */
+    char buf[11];
     const char *hex = "0123456789ABCDEF";
     buf[0] = '0';
     buf[1] = 'x';
@@ -62,7 +63,6 @@ void print_hex(u32 value, char color) {
     print(buf, color);
 }
 
-/* Print a u32 as decimal */
 void print_dec(u32 value, char color) {
     if (value == 0) {
         print("0", color);
@@ -83,55 +83,58 @@ void main(void) {
     print("Welcome to K_OS!\n", VGA_GREEN);
     print("Running in 32-bit protected mode.\n\n", VGA_WHITE);
 
-    /* Initialize subsystems */
+    /* Initialize subsystems in dependency order */
     pmm_init();
     heap_init();
     idt_init();
+    pic_init();
+    timer_init();
+    keyboard_init();
 
-    /* Show memory layout */
-    print("Memory Layout:\n", VGA_CYAN);
+    /* Enable interrupts — the CPU has been running with IF=0 since
+     * we entered protected mode. Now that IDT + PIC are set up,
+     * it's safe to turn them on. */
+    __asm__ volatile("sti");
 
-    print("  Kernel:  ", VGA_WHITE);
-    print_hex((u32)&_kernel_start, VGA_YELLOW);
-    print(" - ", VGA_WHITE);
-    print_hex((u32)&_kernel_end, VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    print("  Stack:   ", VGA_WHITE);
-    print_hex(STACK_BOTTOM, VGA_YELLOW);
-    print(" - ", VGA_WHITE);
-    print_hex(STACK_TOP, VGA_YELLOW);
-    print("\n", VGA_WHITE);
-
-    print("  PMM free: ", VGA_WHITE);
-    print_dec(pmm_free_pages(), VGA_YELLOW);
-    print(" pages (", VGA_WHITE);
+    /* Boot status */
+    print("Memory:   ", VGA_WHITE);
     print_dec(pmm_free_pages() * 4, VGA_YELLOW);
-    print(" KB)\n\n", VGA_WHITE);
+    print(" KB free\n", VGA_WHITE);
 
-    /* IDT status */
-    print("IDT: ", VGA_WHITE);
-    print("loaded (exceptions: #DE, #UD, #DF, #GP, #PF)\n\n", VGA_GREEN);
+    print("IDT:      ", VGA_WHITE);
+    print("exceptions + IRQs\n", VGA_GREEN);
 
-    /* PMM/heap quick test */
-    void *a = kmalloc(64);
-    kfree(a);
-    print("Heap: ", VGA_WHITE);
-    print("kmalloc/kfree OK\n", VGA_GREEN);
+    print("PIC:      ", VGA_WHITE);
+    print("remapped (IRQ 0-15 -> vectors 32-47)\n", VGA_GREEN);
 
-    print("PMM:  ", VGA_WHITE);
-    print_dec(pmm_free_pages(), VGA_YELLOW);
-    print(" free pages\n\n", VGA_WHITE);
+    print("Timer:    ", VGA_WHITE);
+    print("100 Hz PIT\n", VGA_GREEN);
 
-    /* Trigger a divide-by-zero to test the IDT.
-     * This should fire exception 0 and show KERNEL PANIC.
-     * Use volatile so the compiler doesn't optimize it away. */
-    print("Testing divide by zero...\n", VGA_CYAN);
-    volatile int x = 1;
-    volatile int y = 0;
-    volatile int z = x / y;
-    (void)z;
+    print("Keyboard: ", VGA_WHITE);
+    print("PS/2 scancode set 1\n\n", VGA_GREEN);
 
-    /* We should never reach here */
-    print("ERROR: should have panicked!\n", VGA_LTRED);
+    print("Type something:\n", VGA_CYAN);
+    print("> ", VGA_WHITE);
+
+    /* Main loop — echo keyboard input */
+    while (1) {
+        if (keyboard_has_key()) {
+            char c = keyboard_getchar();
+            if (c == '\n') {
+                print("\n> ", VGA_WHITE);
+            } else if (c == '\b') {
+                /* Backspace: we'd need cursor tracking to do this
+                 * properly. For now, just show it. */
+                print("\b", VGA_WHITE);
+            } else {
+                char str[2] = {c, '\0'};
+                print(str, VGA_GREEN);
+            }
+        }
+
+        /* Halt until the next interrupt — saves CPU cycles.
+         * The hlt instruction stops the CPU until an IRQ fires,
+         * then execution continues here. */
+        __asm__ volatile("hlt");
+    }
 }

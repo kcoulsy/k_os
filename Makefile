@@ -11,7 +11,8 @@ KERNEL_BIN = build/kernel.bin
 OS_IMAGE = build/k_os.bin
 
 # All kernel C sources
-KERNEL_C_SRCS = src/kernel/kernel.c src/kernel/memory.c src/kernel/pmm.c src/kernel/idt.c
+KERNEL_C_SRCS = src/kernel/kernel.c src/kernel/memory.c src/kernel/pmm.c src/kernel/idt.c \
+                src/kernel/pic.c src/kernel/timer.c src/kernel/keyboard.c
 KERNEL_C_OBJS = $(patsubst src/kernel/%.c,build/%.o,$(KERNEL_C_SRCS))
 
 # Assembly objects (besides kernel_entry)

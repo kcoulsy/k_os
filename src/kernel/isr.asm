@@ -1,80 +1,111 @@
 ; isr.asm - Interrupt Service Routine stubs
 ;
-; When the CPU hits an exception, it jumps to one of these stubs.
-; Each stub does:
-;   1. Push a dummy error code if the CPU didn't push one
-;      (some exceptions push an error code, others don't)
-;   2. Push the interrupt number
-;   3. Jump to the common handler
+; Two kinds of stubs here:
+;   1. CPU exception stubs (vectors 0-14) — call isr_handler
+;   2. Hardware IRQ stubs (vectors 32-47) — call irq_handler
 ;
-; The common handler saves all registers (pusha), passes a pointer
-; to the register state to our C function isr_handler(), then
-; restores everything and returns with iret.
-;
-; Why assembly? The CPU expects interrupt handlers at exact addresses
-; with a very specific stack layout. We can't do that from C alone.
-;
-; Stack layout when we enter isr_common (top = lowest address):
-;   [pusha registers]    <- pushed by us
-;   [interrupt number]   <- pushed by us
-;   [error code]         <- pushed by CPU or dummy 0 by us
-;   [EIP]                <- pushed by CPU
-;   [CS]                 <- pushed by CPU
-;   [EFLAGS]             <- pushed by CPU
+; Both save all registers, call the C handler, restore, and iret.
+; The difference is which C function they call and that IRQs
+; never have CPU-pushed error codes.
 
 [bits 32]
 [extern isr_handler]
+[extern irq_handler]
 
-; --- Exception stubs ---
-; Exceptions that DON'T push an error code need a dummy 0.
-; Exceptions that DO push one (8, 13, 14) just push the vector number.
+; =============================================
+; CPU Exception stubs (vectors 0-31)
+; =============================================
 
-; 0: Divide by zero — no error code
+; Exceptions WITHOUT an error code push a dummy 0
+; Exceptions WITH an error code (8, 13, 14) don't
+
+; 0: Divide by zero
 global isr0
 isr0:
     push dword 0        ; dummy error code
     push dword 0        ; interrupt number
     jmp isr_common
 
-; 6: Invalid opcode — no error code
+; 6: Invalid opcode
 global isr6
 isr6:
-    push dword 0        ; dummy error code
-    push dword 6        ; interrupt number
+    push dword 0
+    push dword 6
     jmp isr_common
 
-; 8: Double fault — CPU pushes error code (always 0)
+; 8: Double fault (has error code)
 global isr8
 isr8:
-    ; error code already on stack from CPU
-    push dword 8        ; interrupt number
+    push dword 8
     jmp isr_common
 
-; 13: General protection fault — CPU pushes error code
+; 13: General protection fault (has error code)
 global isr13
 isr13:
-    ; error code already on stack from CPU
-    push dword 13       ; interrupt number
+    push dword 13
     jmp isr_common
 
-; 14: Page fault — CPU pushes error code
+; 14: Page fault (has error code)
 global isr14
 isr14:
-    ; error code already on stack from CPU
-    push dword 14       ; interrupt number
+    push dword 14
     jmp isr_common
 
-; --- Common handler ---
-; All stubs jump here after pushing their interrupt number.
+; Common handler for CPU exceptions
 isr_common:
-    pusha               ; Push EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI
-
-    ; Pass pointer to the register struct on the stack.
-    ; ESP now points at the registers_t struct.
-    push esp            ; Argument: pointer to registers_t
+    pusha
+    push esp
     call isr_handler
-    add esp, 4          ; Clean up the argument
+    add esp, 4
+    popa
+    add esp, 8          ; clean up int_no + err_code
+    iret
 
-    popa                ; Restore registers
-    add esp, 8          ; Clean up int_no and err_code
-    iret                ; Return from interrupt (pops EIP, CS, EFLAGS)
+; =============================================
+; Hardware IRQ stubs (vectors 32-47)
+; =============================================
+; IRQs never push an error code. We push a dummy 0 and the IRQ number.
+; The C irq_handler gets the IRQ number (0-15), not the vector (32-47).
+
+; IRQ 0: Timer (vector 32)
+global irq0
+irq0:
+    push dword 0        ; dummy error code
+    push dword 0        ; IRQ number
+    jmp irq_common
+
+; IRQ 1: Keyboard (vector 33)
+global irq1
+irq1:
+    push dword 0
+    push dword 1
+    jmp irq_common
+
+; IRQ 2: Cascade (vector 34) — never actually fires, PIC internal
+global irq2
+irq2:
+    push dword 0
+    push dword 2
+    jmp irq_common
+
+; IRQ 3-7 and 8-15 stubs (we may not use all of these yet,
+; but having them avoids triple faults if a spurious IRQ fires)
+%assign i 3
+%rep 13
+global irq%+i
+irq%+i:
+    push dword 0
+    push dword i
+    jmp irq_common
+%assign i i+1
+%endrep
+
+; Common handler for hardware IRQs
+irq_common:
+    pusha
+    push esp
+    call irq_handler
+    add esp, 4
+    popa
+    add esp, 8          ; clean up irq_no + dummy error code
+    iret
