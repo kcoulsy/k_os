@@ -68,7 +68,7 @@ msg_ok  db ' Disk OK', 13, 10, 0
 msg_err db ' Disk ERR', 13, 10, 0
 
 ; --- GDT ---
-%include "src/gdt.asm"
+%include "src/boot/gdt.asm"
 
 ; =====================
 ; 32-bit protected mode init (still in sector 1)

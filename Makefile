@@ -4,36 +4,34 @@ LD = tools/i686-elf/bin/i686-elf-ld
 QEMU = qemu-system-i386
 
 CFLAGS = -ffreestanding -Wall -Wextra -std=c11
-LDFLAGS = -T src/linker.ld --oformat binary
+LDFLAGS = -T src/kernel/linker.ld --oformat binary
 
-BOOT_SRC = src/boot.asm
 BOOT_BIN = build/boot.bin
 KERNEL_BIN = build/kernel.bin
 OS_IMAGE = build/k_os.bin
 
 all: $(OS_IMAGE)
 
-# Assemble the bootloader (512 bytes)
-$(BOOT_BIN): $(BOOT_SRC) src/gdt.asm
+# Bootloader
+$(BOOT_BIN): src/boot/boot.asm src/boot/gdt.asm
 	@mkdir -p build
 	$(ASM) -f bin $< -o $@
 
-# Compile kernel C code to object file
-build/kernel.o: src/kernel.c
+# Kernel C code
+build/kernel.o: src/kernel/kernel.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# Assemble kernel entry point
-build/kernel_entry.o: src/kernel_entry.asm
+# Kernel entry point
+build/kernel_entry.o: src/kernel/kernel_entry.asm
 	@mkdir -p build
 	$(ASM) -f elf32 $< -o $@
 
-# Link kernel: entry point first, then C code
+# Link kernel
 $(KERNEL_BIN): build/kernel_entry.o build/kernel.o
 	$(LD) $(LDFLAGS) -o $@ $^
 
-# Combine: bootloader + kernel = OS image
-# Pad kernel to full sector boundaries so BIOS can read complete sectors
+# Combine bootloader + kernel, pad to sector boundary
 $(OS_IMAGE): $(BOOT_BIN) $(KERNEL_BIN)
 	cat $^ > $@
 	truncate -s %512 $@
