@@ -30,6 +30,7 @@
 
 #define ATA_SR_BUSY     0x80
 #define ATA_SR_READY    0x40
+#define ATA_SR_DRQ      0x08
 #define ATA_SR_ERROR    0x01
 
 void ata_init(void);

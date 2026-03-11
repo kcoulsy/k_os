@@ -21,7 +21,7 @@ static void ata_wait_drq(void) {
     u8 status;
     do {
         status = inb(ata_base + ATA_STATUS);
-    } while (!(status & ATA_SR_READY) && !(status & ATA_SR_ERROR));
+    } while (!(status & ATA_SR_DRQ) && !(status & ATA_SR_ERROR));
 }
 
 /* 400ns delay between commands */
@@ -54,18 +54,25 @@ void ata_init(void) {
         return;
     }
     
-    ata_wait_ready();
-    
+    /* Wait until BSY clears */
+    while (inb(ata_base + ATA_STATUS) & ATA_SR_BUSY)
+        ;
+
     /* Check for ATAPI or SATA */
     u8 lba_mid = inb(ata_base + ATA_LBA_MID);
     u8 lba_high = inb(ata_base + ATA_LBA_HIGH);
-    
+
     if (lba_mid != 0 || lba_high != 0) {
         /* Not an ATA drive */
         return;
     }
-    
-    /* ATA drive detected successfully */
+
+    /* Wait for DRQ then drain the 256 words of IDENTIFY data so the
+     * drive is ready for subsequent read/write commands. */
+    ata_wait_drq();
+    for (int i = 0; i < 256; i++) {
+        inw(ata_base + ATA_DATA);
+    }
 }
 
 int ata_read_sectors(u32 lba, u8 count, void *buffer) {
