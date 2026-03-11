@@ -14,6 +14,7 @@
 
 #include "pmm.h"
 #include "memory.h"
+#include "paging.h"
 
 #define BITMAP_SIZE (PMM_TOTAL_PAGES / 32)  /* 8 u32s for 256 pages */
 
@@ -57,7 +58,9 @@ void pmm_init(void) {
      *   0x90000 - 0x9FFFF  Extended BIOS data           - stays used
      *   0xA0000 - 0xFFFFF  Video memory, ROM, MMIO      - stays used
      */
-    u32 free_start = ((u32)&_kernel_end + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
+    /* _kernel_end is a virtual address (0xC00xxxxx). Convert to physical. */
+    u32 kernel_end_phys = VIRT_TO_PHYS((u32)&_kernel_end);
+    u32 free_start = (kernel_end_phys + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
     u32 free_end = STACK_BOTTOM;
 
     for (u32 addr = free_start; addr < free_end; addr += PAGE_SIZE) {

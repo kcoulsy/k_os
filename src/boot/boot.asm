@@ -38,7 +38,7 @@ mov ax, 0x1000
 mov es, ax      ; ES = 0x1000
 xor bx, bx      ; BX = 0x0000, so ES:BX = 0x1000:0x0000 = phys 0x10000
 mov ah, 0x02    ; BIOS function: read sectors
-mov al, 64      ; Read 64 sectors (32KB)
+mov al, 128     ; Read 128 sectors (64KB)
 mov ch, 0       ; Cylinder 0
 mov cl, 2       ; Start at sector 2 (right after this boot sector)
 mov dh, 0       ; Head 0

@@ -78,15 +78,15 @@ $(KERNEL_BIN): build/kernel/kernel_entry.o $(ALL_C_OBJS) $(KERNEL_ASM_OBJS)
 	$(LD) $(LDFLAGS) -o $@ $^
 
 # Combine bootloader + kernel.
-# Pad to 32.5KB (512 boot + 32KB kernel = 65 sectors).
-# The bootloader reads 64 sectors for the kernel, so the image must
+# Pad to 64.5KB (512 boot + 64KB kernel = 129 sectors).
+# The bootloader reads 128 sectors for the kernel, so the image must
 # be at least that big or the BIOS read will fail.
 $(OS_IMAGE): $(BOOT_BIN) $(KERNEL_BIN)
 	cat $^ > $@
-	truncate -s 33280 $@
+	truncate -s 66048 $@
 
 run: $(OS_IMAGE)
-	$(QEMU) -drive format=raw,file=$(OS_IMAGE),if=floppy,index=0 -drive format=raw,file=images/disk.img,if=ide,index=1 -boot a
+	$(QEMU) -drive format=raw,file=$(OS_IMAGE),if=floppy,index=0 -drive format=raw,file=images/disk.img,if=ide,index=0 -boot a
 
 clean:
 	rm -rf build
