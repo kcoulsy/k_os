@@ -8,10 +8,7 @@
 #include "types.h"
 #include "process.h"
 #include "scheduler.h"
-
-/* External print function from kernel.c */
-extern void print(const char *str, char color);
-extern void print_dec(u32 value, char color);
+#include "console.h"
 
 #define VGA_WHITE   0xF
 #define VGA_GREEN   0xA
@@ -31,18 +28,18 @@ static void delay(void) {
 void task_a_main(void) {
     u32 count = 0;
     
-    print("\n[Task A] Starting...\n", VGA_GREEN);
+    console_print("\n[Task A] Starting...\n", VGA_GREEN);
     
     while (1) {
-        print("A", VGA_GREEN);
+        console_print("A", VGA_GREEN);
         count++;
         
         /* Print count every 50 iterations */
         if (count % 50 == 0) {
-            print("(", VGA_WHITE);
-            print_dec(count, VGA_YELLOW);
-            print(")", VGA_WHITE);
-            print("\n", VGA_WHITE);
+            console_print("(", VGA_WHITE);
+            console_print_dec(count, VGA_YELLOW);
+            console_print(")", VGA_WHITE);
+            console_print("\n", VGA_WHITE);
         }
         
         delay();
@@ -56,18 +53,18 @@ void task_a_main(void) {
 void task_b_main(void) {
     u32 count = 0;
     
-    print("\n[Task B] Starting...\n", VGA_CYAN);
+    console_print("\n[Task B] Starting...\n", VGA_CYAN);
     
     while (1) {
-        print("B", VGA_CYAN);
+        console_print("B", VGA_CYAN);
         count++;
         
         /* Print count every 50 iterations */
         if (count % 50 == 0) {
-            print("(", VGA_WHITE);
-            print_dec(count, VGA_YELLOW);
-            print(")", VGA_WHITE);
-            print("\n", VGA_WHITE);
+            console_print("(", VGA_WHITE);
+            console_print_dec(count, VGA_YELLOW);
+            console_print(")", VGA_WHITE);
+            console_print("\n", VGA_WHITE);
         }
         
         delay();
@@ -81,21 +78,21 @@ void task_b_main(void) {
 void tasks_init(void) {
     process_t *task_a, *task_b;
     
-    print("\n=== Creating Demo Tasks ===\n", VGA_WHITE);
+    console_print("\n=== Creating Demo Tasks ===\n", VGA_WHITE);
     
     /* Create Task A */
     task_a = process_create("task_a", task_a_main);
     if (!task_a) {
-        print("ERROR: Failed to create Task A\n", 0x0C);
+        console_print("ERROR: Failed to create Task A\n", 0x0C);
         return;
     }
     
     /* Create Task B */
     task_b = process_create("task_b", task_b_main);
     if (!task_b) {
-        print("ERROR: Failed to create Task B\n", 0x0C);
+        console_print("ERROR: Failed to create Task B\n", 0x0C);
         return;
     }
     
-    print("=== Demo Tasks Created ===\n\n", VGA_WHITE);
+    console_print("=== Demo Tasks Created ===\n\n", VGA_WHITE);
 }

@@ -402,22 +402,102 @@ int vfs_rmdir(const char *path) {
 
 int vfs_opendir(const char *path) {
     if (!vfs_initialized) return -1;
-    
-    /* Just use vfs_open with directory check */
-    return vfs_open(path, VFS_O_RDONLY);
+
+    /* Resolve the directory path to a cluster */
+    u32 cluster;
+    int is_dir;
+    if (resolve_path(path, &cluster, &is_dir) != 0 || !is_dir) {
+        return -1;
+    }
+
+    /* Find free file descriptor */
+    int fd = -1;
+    for (int i = 0; i < VFS_MAX_OPEN_FILES; i++) {
+        if (!fd_table[i].used) {
+            fd = i;
+            break;
+        }
+    }
+    if (fd < 0) return -1;
+
+    fd_table[fd].used = 1;
+    fd_table[fd].cluster = cluster;
+    fd_table[fd].position = 0;   /* dirent slot index */
+    fd_table[fd].size = 0;
+    fd_table[fd].dir_cluster = cluster;
+    fd_table[fd].dir_entry_offset = 0;
+    fd_table[fd].flags = VFS_O_RDONLY;
+
+    int i = 0;
+    while (path[i] && i < VFS_MAX_PATH_LEN - 1) {
+        fd_table[fd].path[i] = path[i];
+        i++;
+    }
+    fd_table[fd].path[i] = '\0';
+
+    return fd;
 }
+
+static u8 readdir_buf[32 * 512];
 
 int vfs_readdir(int fd, vfs_dirent_t *entry) {
     if (fd < 0 || fd >= VFS_MAX_OPEN_FILES || !fd_table[fd].used || !entry) {
         return -1;
     }
-    
+
     vfs_fd_t *dir = &fd_table[fd];
-    
-    /* Read directory entries from current position */
-    /* (Simplified implementation - would need to iterate clusters) */
-    
-    return -1;  /* Not fully implemented */
+    u32 entries_per_cluster = fat32_fs.cluster_size / sizeof(fat32_dirent_t);
+
+    /* Walk from the start cluster each time (simple approach) */
+    u32 slot = dir->position;
+    u32 current_cluster = dir->cluster;
+
+    /* Skip ahead to the right cluster */
+    u32 cluster_index = slot / entries_per_cluster;
+    for (u32 i = 0; i < cluster_index; i++) {
+        current_cluster = fat32_next_cluster(&fat32_fs, current_cluster);
+        if (current_cluster >= 0x0FFFFFF8) return -1;
+    }
+
+    while (1) {
+        /* Read the current cluster */
+        if (fat32_read_cluster(&fat32_fs, current_cluster, readdir_buf) != FAT32_OK) {
+            return -1;
+        }
+
+        fat32_dirent_t *dirents = (fat32_dirent_t *)readdir_buf;
+        u32 offset_in_cluster = slot % entries_per_cluster;
+
+        for (u32 i = offset_in_cluster; i < entries_per_cluster; i++, slot++) {
+            u8 first = (u8)dirents[i].name[0];
+
+            /* End of directory */
+            if (first == 0x00) return -1;
+
+            /* Deleted entry */
+            if (first == 0xE5) continue;
+
+            /* LFN entry */
+            if (dirents[i].attr == FAT32_ATTR_LFN) continue;
+
+            /* Volume label */
+            if (dirents[i].attr & FAT32_ATTR_VOLUME_ID) continue;
+
+            /* Valid entry — fill result */
+            fat32_83_to_name(dirents[i].name, entry->name);
+            entry->size = dirents[i].file_size;
+            entry->is_directory = (dirents[i].attr & FAT32_ATTR_DIRECTORY) ? 1 : 0;
+            entry->is_hidden = (dirents[i].attr & FAT32_ATTR_HIDDEN) ? 1 : 0;
+
+            dir->position = slot + 1;
+            return 0;
+        }
+
+        /* Move to next cluster */
+        current_cluster = fat32_next_cluster(&fat32_fs, current_cluster);
+        if (current_cluster >= 0x0FFFFFF8) return -1;
+        slot = (slot / entries_per_cluster + 1) * entries_per_cluster;
+    }
 }
 
 void vfs_closedir(int fd) {

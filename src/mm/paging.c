@@ -8,14 +8,11 @@
 #include "paging.h"
 #include "pmm.h"
 #include "port.h"
+#include "console.h"
 
 /* Reference to bootstrap page directory (defined in paging_boot.asm) */
 extern page_dir_t *kernel_page_dir;
 extern u32 kernel_page_dir_phys;
-
-/* External references for printing */
-extern void print(const char *str, char color);
-extern void print_hex(u32 value, char color);
 
 #define VGA_WHITE   0xF
 #define VGA_LTRED   0xC
@@ -30,7 +27,7 @@ static int paging_ready = 0;
 void paging_init(void) {
     /* Verify we're in higher half by checking a pointer */
     if ((u32)kernel_page_dir < KERNEL_VIRTUAL_BASE) {
-        print("ERROR: Paging not properly initialized!\n", VGA_LTRED);
+        console_print("ERROR: Paging not properly initialized!\n", VGA_LTRED);
         return;
     }
     

@@ -7,11 +7,7 @@
 
 #include "scheduler.h"
 #include "process.h"
-
-/* External print function from kernel.c */
-extern void print(const char *str, char color);
-extern void print_dec(u32 value, char color);
-extern void print_hex(u32 value, char color);
+#include "console.h"
 
 #define VGA_WHITE   0xF
 #define VGA_GREEN   0xA
@@ -44,7 +40,7 @@ void scheduler_init(void) {
     current = NULL;
     scheduler_esp = 0;
     
-    print("Scheduler: initialized (cooperative with stack switch)\n", VGA_WHITE);
+    console_print("Scheduler: initialized (cooperative with stack switch)\n", VGA_WHITE);
 }
 
 /* Add a process to the ready queue */
@@ -70,11 +66,11 @@ void scheduler_add(process_t *proc) {
     
     ready_count++;
     
-    print("Scheduler: added '", VGA_WHITE);
-    print(proc->name, VGA_GREEN);
-    print("' (queue: ", VGA_WHITE);
-    print_dec(ready_count, VGA_YELLOW);
-    print(")\n", VGA_WHITE);
+    console_print("Scheduler: added '", VGA_WHITE);
+    console_print(proc->name, VGA_GREEN);
+    console_print("' (queue: ", VGA_WHITE);
+    console_print_dec(ready_count, VGA_YELLOW);
+    console_print(")\n", VGA_WHITE);
 }
 
 /* Get the currently running process */
@@ -154,17 +150,17 @@ void scheduler_yield(void) {
     context_switches++;
     
     /* Debug */
-    print("[Switch] ", VGA_CYAN);
+    console_print("[Switch] ", VGA_CYAN);
     if (prev) {
-        print(prev->name, VGA_WHITE);
-        print(" ESP=0x", VGA_WHITE);
-        print_hex(prev->context.esp, VGA_YELLOW);
-        print(" -> ", VGA_WHITE);
+        console_print(prev->name, VGA_WHITE);
+        console_print(" ESP=0x", VGA_WHITE);
+        console_print_hex(prev->context.esp, VGA_YELLOW);
+        console_print(" -> ", VGA_WHITE);
     }
-    print(next->name, VGA_GREEN);
-    print(" ESP=0x", VGA_WHITE);
-    print_hex(next->context.esp, VGA_YELLOW);
-    print("\n", VGA_WHITE);
+    console_print(next->name, VGA_GREEN);
+    console_print(" ESP=0x", VGA_WHITE);
+    console_print_hex(next->context.esp, VGA_YELLOW);
+    console_print("\n", VGA_WHITE);
     
     /* Switch to next process's stack */
     if (next->context.esp == 0) {

@@ -16,10 +16,7 @@
 #include "paging.h"
 #include "pmm.h"
 #include "syscall.h"
-
-/* External print function */
-extern void print(const char *str, char color);
-extern void print_hex(u32 value, char color);
+#include "console.h"
 
 #define VGA_WHITE   0xF
 #define VGA_GREEN   0xA
@@ -168,7 +165,7 @@ process_t *create_user_process(const char *name, u8 *program, u32 program_size) 
     /* Allocate physical page for user code */
     code_phys = pmm_alloc();
     if (!code_phys) {
-        print("ERROR: Failed to allocate user code page\n", 0x0C);
+        console_print("ERROR: Failed to allocate user code page\n", 0x0C);
         return NULL;
     }
     
@@ -180,7 +177,7 @@ process_t *create_user_process(const char *name, u8 *program, u32 program_size) 
     
     /* Map to user address space */
     if (paging_map_page(USER_CODE_START, code_phys, PAGE_PRESENT | PAGE_USER | PAGE_RW) != 0) {
-        print("ERROR: Failed to map user code\n", 0x0C);
+        console_print("ERROR: Failed to map user code\n", 0x0C);
         pmm_free(code_phys);
         return NULL;
     }
@@ -188,7 +185,7 @@ process_t *create_user_process(const char *name, u8 *program, u32 program_size) 
     /* Create user process */
     proc = process_create_user(name, (void (*)(void))USER_CODE_START);
     if (!proc) {
-        print("ERROR: Failed to create user process\n", 0x0C);
+        console_print("ERROR: Failed to create user process\n", 0x0C);
         paging_unmap_page(USER_CODE_START);
         pmm_free(code_phys);
         return NULL;
@@ -214,16 +211,16 @@ process_t *user_test_exit(void) {
 
 /* Initialize user tasks - called from kernel.c */
 void user_tasks_init(void) {
-    print("User tasks: initialized\n", VGA_WHITE);
+    console_print("User tasks: initialized\n", VGA_WHITE);
     
     /* Create the user processes */
     if (!user_task_a_main()) {
-        print("  Failed to create user task A\n", 0x0C);
+        console_print("  Failed to create user task A\n", 0x0C);
     }
     if (!user_task_b_main()) {
-        print("  Failed to create user task B\n", 0x0C);
+        console_print("  Failed to create user task B\n", 0x0C);
     }
     if (!user_test_exit()) {
-        print("  Failed to create test exit task\n", 0x0C);
+        console_print("  Failed to create test exit task\n", 0x0C);
     }
 }

@@ -16,5 +16,6 @@ int strcmp(const char *a, const char *b);
 int strncmp(const char *a, const char *b, u32 n);
 char *strcpy(char *dest, const char *src);
 char *strncpy(char *dest, const char *src, u32 n);
+char *strcat(char *dest, const char *src);
 
 #endif

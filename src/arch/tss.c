@@ -8,15 +8,13 @@
 
 #include "tss.h"
 #include "process.h"
+#include "console.h"
 
 /* Static TSS instance - must be in BSS (zeroed) */
 static tss_t tss;
 
 /* External reference to GDT (defined in assembly) */
 extern u32 gdt_tss;
-
-/* External print function */
-extern void print(const char *str, char color);
 
 #define VGA_WHITE   0xF
 #define VGA_GREEN   0xA
@@ -69,12 +67,11 @@ void tss_init(void) {
     /* Load TSS selector into TR register */
     tss_flush();
     
-    print("TSS: initialized at 0x", VGA_WHITE);
-    extern void print_hex(u32 value, char color);
-    print_hex(tss_base, 0xE);
-    print(" ESP0=0x", VGA_WHITE);
-    print_hex(tss.esp0, 0xE);
-    print("\n", VGA_WHITE);
+    console_print("TSS: initialized at 0x", VGA_WHITE);
+    console_print_hex(tss_base, 0xE);
+    console_print(" ESP0=0x", VGA_WHITE);
+    console_print_hex(tss.esp0, 0xE);
+    console_print("\n", VGA_WHITE);
 }
 
 void tss_set_stack(u32 esp0, u16 ss0) {

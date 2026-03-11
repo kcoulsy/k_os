@@ -9,11 +9,7 @@
 #include "process.h"
 #include "scheduler.h"
 #include "timer.h"
-
-/* External print function */
-extern void print(const char *str, char color);
-extern void print_hex(u32 value, char color);
-extern void print_dec(u32 value, char color);
+#include "console.h"
 
 #define VGA_WHITE   0xF
 #define VGA_GREEN   0xA
@@ -67,11 +63,11 @@ int copy_to_user(void *user_dest, const void *kernel_src, u32 size) {
 
 /* Syscall: exit - terminate the current process */
 u32 sys_exit(u32 status) {
-    print("[SYSCALL] exit(", VGA_CYAN);
-    print_dec(status, VGA_YELLOW);
-    print(") from PID ", VGA_CYAN);
-    print_dec(current_process ? current_process->pid : 0, VGA_YELLOW);
-    print("\n", VGA_WHITE);
+    console_print("[SYSCALL] exit(", VGA_CYAN);
+    console_print_dec(status, VGA_YELLOW);
+    console_print(") from PID ", VGA_CYAN);
+    console_print_dec(current_process ? current_process->pid : 0, VGA_YELLOW);
+    console_print("\n", VGA_WHITE);
     
     if (current_process) {
         process_destroy(current_process);
@@ -115,7 +111,7 @@ u32 sys_write(u32 fd, const char *buf, u32 count) {
         
         /* Print single character */
         char str[2] = {c, '\0'};
-        print(str, VGA_WHITE);
+        console_print(str, VGA_WHITE);
         
         if (c == '\0') {
             break;
@@ -162,9 +158,9 @@ void syscall_handler(u32 eax, u32 ebx, u32 ecx, u32 edx) {
     
     /* Validate syscall number */
     if (syscall_num >= MAX_SYSCALLS) {
-        print("[SYSCALL] Invalid syscall: ", 0x0C);
-        print_dec(syscall_num, 0x0C);
-        print("\n", VGA_WHITE);
+        console_print("[SYSCALL] Invalid syscall: ", 0x0C);
+        console_print_dec(syscall_num, 0x0C);
+        console_print("\n", VGA_WHITE);
         return;
     }
     
@@ -179,7 +175,7 @@ void syscall_handler(u32 eax, u32 ebx, u32 ecx, u32 edx) {
 
 /* Initialize syscall subsystem */
 void syscall_init(void) {
-    print("Syscalls: initialized (", VGA_WHITE);
-    print_dec(MAX_SYSCALLS, VGA_YELLOW);
-    print(" syscalls)\n", VGA_WHITE);
+    console_print("Syscalls: initialized (", VGA_WHITE);
+    console_print_dec(MAX_SYSCALLS, VGA_YELLOW);
+    console_print(" syscalls)\n", VGA_WHITE);
 }

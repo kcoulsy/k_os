@@ -11,11 +11,7 @@
 #include "timer.h"
 #include "keyboard.h"
 #include "paging.h"
-
-/* From kernel.c */
-extern void print(const char *str, char color);
-extern void print_hex(u32 value, char color);
-extern void print_dec(u32 value, char color);
+#include "console.h"
 
 #define VGA_WHITE   0xF
 #define VGA_YELLOW  0xE
@@ -98,60 +94,60 @@ static const char *exception_names[] = {
 
 /* CPU exception handler — kernel panic */
 void isr_handler(registers_t *regs) {
-    print("\n", VGA_WHITE);
-    print("=== KERNEL PANIC ===\n", VGA_LTRED);
+    console_print("\n", VGA_WHITE);
+    console_print("=== KERNEL PANIC ===\n", VGA_LTRED);
 
-    print("Exception: ", VGA_WHITE);
+    console_print("Exception: ", VGA_WHITE);
     if (regs->int_no < 15) {
-        print(exception_names[regs->int_no], VGA_LTRED);
+        console_print(exception_names[regs->int_no], VGA_LTRED);
     } else {
-        print("Unknown (", VGA_LTRED);
-        print_dec(regs->int_no, VGA_LTRED);
-        print(")", VGA_LTRED);
+        console_print("Unknown (", VGA_LTRED);
+        console_print_dec(regs->int_no, VGA_LTRED);
+        console_print(")", VGA_LTRED);
     }
-    print("\n", VGA_WHITE);
+    console_print("\n", VGA_WHITE);
 
-    print("Error code: ", VGA_WHITE);
-    print_hex(regs->err_code, VGA_YELLOW);
-    print("\n", VGA_WHITE);
+    console_print("Error code: ", VGA_WHITE);
+    console_print_hex(regs->err_code, VGA_YELLOW);
+    console_print("\n", VGA_WHITE);
 
-    print("EIP: ", VGA_WHITE);
-    print_hex(regs->eip, VGA_YELLOW);
-    print("  CS: ", VGA_WHITE);
-    print_hex(regs->cs, VGA_YELLOW);
-    print("\n", VGA_WHITE);
+    console_print("EIP: ", VGA_WHITE);
+    console_print_hex(regs->eip, VGA_YELLOW);
+    console_print("  CS: ", VGA_WHITE);
+    console_print_hex(regs->cs, VGA_YELLOW);
+    console_print("\n", VGA_WHITE);
 
-    print("EAX: ", VGA_WHITE);
-    print_hex(regs->eax, VGA_YELLOW);
-    print("  EBX: ", VGA_WHITE);
-    print_hex(regs->ebx, VGA_YELLOW);
-    print("\n", VGA_WHITE);
+    console_print("EAX: ", VGA_WHITE);
+    console_print_hex(regs->eax, VGA_YELLOW);
+    console_print("  EBX: ", VGA_WHITE);
+    console_print_hex(regs->ebx, VGA_YELLOW);
+    console_print("\n", VGA_WHITE);
 
-    print("ECX: ", VGA_WHITE);
-    print_hex(regs->ecx, VGA_YELLOW);
-    print("  EDX: ", VGA_WHITE);
-    print_hex(regs->edx, VGA_YELLOW);
-    print("\n", VGA_WHITE);
+    console_print("ECX: ", VGA_WHITE);
+    console_print_hex(regs->ecx, VGA_YELLOW);
+    console_print("  EDX: ", VGA_WHITE);
+    console_print_hex(regs->edx, VGA_YELLOW);
+    console_print("\n", VGA_WHITE);
 
-    print("ESP: ", VGA_WHITE);
-    print_hex(regs->esp, VGA_YELLOW);
-    print("  EBP: ", VGA_WHITE);
-    print_hex(regs->ebp, VGA_YELLOW);
-    print("\n", VGA_WHITE);
+    console_print("ESP: ", VGA_WHITE);
+    console_print_hex(regs->esp, VGA_YELLOW);
+    console_print("  EBP: ", VGA_WHITE);
+    console_print_hex(regs->ebp, VGA_YELLOW);
+    console_print("\n", VGA_WHITE);
 
-    print("EFLAGS: ", VGA_WHITE);
-    print_hex(regs->eflags, VGA_YELLOW);
-    print("\n", VGA_WHITE);
+    console_print("EFLAGS: ", VGA_WHITE);
+    console_print_hex(regs->eflags, VGA_YELLOW);
+    console_print("\n", VGA_WHITE);
 
     if (regs->int_no == 14) {
         u32 cr2;
         __asm__ volatile("mov %%cr2, %0" : "=r"(cr2));
-        print("CR2 (fault addr): ", VGA_WHITE);
-        print_hex(cr2, VGA_YELLOW);
-        print("\n", VGA_WHITE);
+        console_print("CR2 (fault addr): ", VGA_WHITE);
+        console_print_hex(cr2, VGA_YELLOW);
+        console_print("\n", VGA_WHITE);
     }
 
-    print("\nSystem halted.", VGA_LTRED);
+    console_print("\nSystem halted.", VGA_LTRED);
     __asm__ volatile("cli; hlt");
 }
 

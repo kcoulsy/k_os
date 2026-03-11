@@ -13,11 +13,7 @@
 #include "tss.h"
 #include "vfs.h"
 #include "elf.h"
-
-/* External print function from kernel.c */
-extern void print(const char *str, char color);
-extern void print_dec(u32 value, char color);
-extern void print_hex(u32 value, char color);
+#include "console.h"
 
 #define VGA_WHITE   0xF
 #define VGA_GREEN   0xA
@@ -59,9 +55,9 @@ void process_init(void) {
     current_process = NULL;
     idle_process = NULL;
     
-    print("Process: subsystem initialized (max=", VGA_WHITE);
-    print_dec(MAX_PROCESSES, VGA_YELLOW);
-    print(")\n", VGA_WHITE);
+    console_print("Process: subsystem initialized (max=", VGA_WHITE);
+    console_print_dec(MAX_PROCESSES, VGA_YELLOW);
+    console_print(")\n", VGA_WHITE);
 }
 
 /* Find a free slot in the process table */
@@ -81,21 +77,21 @@ process_t *process_create(const char *name, void (*entry_point)(void)) {
     u32 stack_phys;
     
     if (!entry_point) {
-        print("Process: ERROR - null entry point\n", 0x0C);
+        console_print("Process: ERROR - null entry point\n", 0x0C);
         return NULL;
     }
     
     /* Find free process slot */
     proc = process_find_free();
     if (!proc) {
-        print("Process: ERROR - no free slots\n", 0x0C);
+        console_print("Process: ERROR - no free slots\n", 0x0C);
         return NULL;
     }
     
     /* Allocate kernel stack */
     stack_phys = pmm_alloc();
     if (!stack_phys) {
-        print("Process: ERROR - stack allocation failed\n", 0x0C);
+        console_print("Process: ERROR - stack allocation failed\n", 0x0C);
         return NULL;
     }
     
@@ -113,13 +109,13 @@ process_t *process_create(const char *name, void (*entry_point)(void)) {
     /* Add to scheduler */
     scheduler_add(proc);
     
-    print("Process: created PID ", VGA_WHITE);
-    print_dec(proc->pid, VGA_YELLOW);
-    print(" '", VGA_WHITE);
-    print(proc->name, VGA_GREEN);
-    print("' entry=0x", VGA_WHITE);
-    print_hex((u32)entry_point, VGA_YELLOW);
-    print(" [kernel]\n", VGA_WHITE);
+    console_print("Process: created PID ", VGA_WHITE);
+    console_print_dec(proc->pid, VGA_YELLOW);
+    console_print(" '", VGA_WHITE);
+    console_print(proc->name, VGA_GREEN);
+    console_print("' entry=0x", VGA_WHITE);
+    console_print_hex((u32)entry_point, VGA_YELLOW);
+    console_print(" [kernel]\n", VGA_WHITE);
     
     return proc;
 }
@@ -134,28 +130,28 @@ process_t *process_create_user(const char *name, void (*entry_point)(void)) {
     u32 user_stack_phys;
     
     if (!entry_point) {
-        print("Process: ERROR - null entry point\n", 0x0C);
+        console_print("Process: ERROR - null entry point\n", 0x0C);
         return NULL;
     }
     
     /* Find free process slot */
     proc = process_find_free();
     if (!proc) {
-        print("Process: ERROR - no free slots\n", 0x0C);
+        console_print("Process: ERROR - no free slots\n", 0x0C);
         return NULL;
     }
     
     /* Allocate kernel stack */
     kernel_stack_phys = pmm_alloc();
     if (!kernel_stack_phys) {
-        print("Process: ERROR - kernel stack allocation failed\n", 0x0C);
+        console_print("Process: ERROR - kernel stack allocation failed\n", 0x0C);
         return NULL;
     }
     
     /* Allocate user stack */
     user_stack_phys = pmm_alloc();
     if (!user_stack_phys) {
-        print("Process: ERROR - user stack allocation failed\n", 0x0C);
+        console_print("Process: ERROR - user stack allocation failed\n", 0x0C);
         pmm_free(kernel_stack_phys);
         return NULL;
     }
@@ -163,7 +159,7 @@ process_t *process_create_user(const char *name, void (*entry_point)(void)) {
     /* Map user stack to user virtual address space */
     u32 user_stack_virt = USER_STACK_TOP - PROC_USER_STACK_SIZE;
     if (paging_map_page(user_stack_virt, user_stack_phys, PAGE_PRESENT | PAGE_RW | PAGE_USER) != 0) {
-        print("Process: ERROR - user stack mapping failed\n", 0x0C);
+        console_print("Process: ERROR - user stack mapping failed\n", 0x0C);
         pmm_free(kernel_stack_phys);
         pmm_free(user_stack_phys);
         return NULL;
@@ -203,13 +199,13 @@ process_t *process_create_user(const char *name, void (*entry_point)(void)) {
     /* Add to scheduler */
     scheduler_add(proc);
     
-    print("Process: created PID ", VGA_WHITE);
-    print_dec(proc->pid, VGA_YELLOW);
-    print(" '", VGA_WHITE);
-    print(proc->name, VGA_GREEN);
-    print("' entry=0x", VGA_WHITE);
-    print_hex((u32)entry_point, VGA_YELLOW);
-    print(" [user]\n", VGA_WHITE);
+    console_print("Process: created PID ", VGA_WHITE);
+    console_print_dec(proc->pid, VGA_YELLOW);
+    console_print(" '", VGA_WHITE);
+    console_print(proc->name, VGA_GREEN);
+    console_print("' entry=0x", VGA_WHITE);
+    console_print_hex((u32)entry_point, VGA_YELLOW);
+    console_print(" [user]\n", VGA_WHITE);
     
     return proc;
 }
@@ -219,22 +215,22 @@ process_t *process_create_user(const char *name, void (*entry_point)(void)) {
  */
 void process_enter_user_mode(void) {
     if (!current_process) {
-        print("ERROR: process_enter_user_mode called with no current process\n", 0x0C);
+        console_print("ERROR: process_enter_user_mode called with no current process\n", 0x0C);
         return;
     }
     
     if (!(current_process->flags & PROC_FLAG_USER)) {
-        print("ERROR: process_enter_user_mode called on kernel process\n", 0x0C);
+        console_print("ERROR: process_enter_user_mode called on kernel process\n", 0x0C);
         return;
     }
     
-    print("Entering user mode: PID ", VGA_WHITE);
-    print_dec(current_process->pid, VGA_YELLOW);
-    print(" stack=0x", VGA_WHITE);
-    print_hex(current_process->user_stack_top, VGA_YELLOW);
-    print(" entry=0x", VGA_WHITE);
-    print_hex(current_process->context.eip, VGA_YELLOW);
-    print("\n", VGA_WHITE);
+    console_print("Entering user mode: PID ", VGA_WHITE);
+    console_print_dec(current_process->pid, VGA_YELLOW);
+    console_print(" stack=0x", VGA_WHITE);
+    console_print_hex(current_process->user_stack_top, VGA_YELLOW);
+    console_print(" entry=0x", VGA_WHITE);
+    console_print_hex(current_process->context.eip, VGA_YELLOW);
+    console_print("\n", VGA_WHITE);
     
     /* Set up TSS with kernel stack for this process */
     tss_set_stack(current_process->stack_top, 0x10);
@@ -298,24 +294,24 @@ process_t *process_load(const char *path) {
     u32 kernel_stack_phys;
     
     if (!path) {
-        print("Process: ERROR - null path\n", 0x0C);
+        console_print("Process: ERROR - null path\n", 0x0C);
         return NULL;
     }
     
     /* Check if file exists */
     if (!vfs_exists(path)) {
-        print("Process: ERROR - file not found: ", 0x0C);
-        print(path, 0x0C);
-        print("\n", 0x0C);
+        console_print("Process: ERROR - file not found: ", 0x0C);
+        console_print(path, 0x0C);
+        console_print("\n", 0x0C);
         return NULL;
     }
     
     /* Open the ELF file */
     int fd = vfs_open(path, VFS_O_RDONLY);
     if (fd < 0) {
-        print("Process: ERROR - cannot open: ", 0x0C);
-        print(path, 0x0C);
-        print("\n", 0x0C);
+        console_print("Process: ERROR - cannot open: ", 0x0C);
+        console_print(path, 0x0C);
+        console_print("\n", 0x0C);
         return NULL;
     }
     
@@ -324,23 +320,23 @@ process_t *process_load(const char *path) {
     vfs_close(fd);
     
     if (!elf_result.success) {
-        print("Process: ERROR - ELF load failed: ", 0x0C);
-        print(path, 0x0C);
-        print("\n", 0x0C);
+        console_print("Process: ERROR - ELF load failed: ", 0x0C);
+        console_print(path, 0x0C);
+        console_print("\n", 0x0C);
         return NULL;
     }
     
     /* Find free process slot */
     proc = process_find_free();
     if (!proc) {
-        print("Process: ERROR - no free slots\n", 0x0C);
+        console_print("Process: ERROR - no free slots\n", 0x0C);
         return NULL;
     }
     
     /* Allocate kernel stack */
     kernel_stack_phys = pmm_alloc();
     if (!kernel_stack_phys) {
-        print("Process: ERROR - kernel stack allocation failed\n", 0x0C);
+        console_print("Process: ERROR - kernel stack allocation failed\n", 0x0C);
         return NULL;
     }
     
@@ -377,13 +373,13 @@ process_t *process_load(const char *path) {
     /* Add to scheduler */
     scheduler_add(proc);
     
-    print("Process: loaded PID ", VGA_WHITE);
-    print_dec(proc->pid, VGA_YELLOW);
-    print(" '", VGA_WHITE);
-    print(proc->name, VGA_GREEN);
-    print("' entry=0x", VGA_WHITE);
-    print_hex(proc->context.eip, VGA_YELLOW);
-    print(" [elf]\n", VGA_WHITE);
+    console_print("Process: loaded PID ", VGA_WHITE);
+    console_print_dec(proc->pid, VGA_YELLOW);
+    console_print(" '", VGA_WHITE);
+    console_print(proc->name, VGA_GREEN);
+    console_print("' entry=0x", VGA_WHITE);
+    console_print_hex(proc->context.eip, VGA_YELLOW);
+    console_print(" [elf]\n", VGA_WHITE);
     
     return proc;
 }
