@@ -6,7 +6,7 @@
  */
 
 #include "shell.h"
-#include "console.h"
+#include "display.h"
 #include "vga_text.h"
 #include "vfs.h"
 #include "string.h"

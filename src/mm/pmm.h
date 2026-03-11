@@ -26,9 +26,9 @@
 
 #define PAGE_SIZE       4096
 
-/* Total physical memory we manage (1MB for now) */
-#define PMM_TOTAL_MEM   0x100000
-#define PMM_TOTAL_PAGES (PMM_TOTAL_MEM / PAGE_SIZE)  /* 256 pages */
+/* Total physical memory we manage (16MB) */
+#define PMM_TOTAL_MEM   0x1000000
+#define PMM_TOTAL_PAGES (PMM_TOTAL_MEM / PAGE_SIZE)  /* 4096 pages */
 
 /* Initialize the PMM: mark all pages used, then free usable regions */
 void pmm_init(void);

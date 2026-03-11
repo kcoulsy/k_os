@@ -28,26 +28,53 @@ int 0x10
 mov al, ':'
 int 0x10
 
-; --- Load kernel from disk into 0x1000 ---
+; --- Load kernel from disk into 0x10000 ---
 ; Reset disk system first
 mov ah, 0x00
 mov dl, [boot_drive]
 int 0x13
 
+; Read 128 sectors (64KB) to 0x10000 — covers our ~47KB kernel
 mov ax, 0x1000
-mov es, ax      ; ES = 0x1000
-xor bx, bx      ; BX = 0x0000, so ES:BX = 0x1000:0x0000 = phys 0x10000
-mov ah, 0x02    ; BIOS function: read sectors
-mov al, 128     ; Read 128 sectors (64KB)
-mov ch, 0       ; Cylinder 0
-mov cl, 2       ; Start at sector 2 (right after this boot sector)
-mov dh, 0       ; Head 0
-mov dl, [boot_drive] ; Use the drive BIOS booted us from
+mov es, ax
+xor bx, bx          ; ES:BX = 0x1000:0x0000 = phys 0x10000
+mov ah, 0x02
+mov al, 128          ; 128 sectors = 64KB
+mov ch, 0            ; Cylinder 0
+mov cl, 2            ; Start at sector 2 (after boot sector)
+mov dh, 0            ; Head 0
+mov dl, [boot_drive]
 int 0x13
 jc disk_error
 
 mov si, msg_ok
 call print_string
+
+; --- Set VBE video mode 1024x768x32 ---
+; Get mode info for mode 0x118 into buffer at 0x500
+mov ax, 0x0000
+mov es, ax
+mov di, 0x500       ; Store VBE mode info at phys 0x500
+mov ax, 0x4F01      ; VBE: Get mode info
+mov cx, 0x0118      ; Mode 0x118 = 1024x768x32
+int 0x10
+cmp ax, 0x004F
+jne vbe_error
+
+; Set the mode (bit 14 = use linear framebuffer)
+mov ax, 0x4F02
+mov bx, 0x4118      ; 0x4000 | 0x118 = linear FB + mode 0x118
+int 0x10
+cmp ax, 0x004F
+jne vbe_error
+jmp vbe_done
+
+vbe_error:
+    mov si, msg_vbe_err
+    call print_string
+    jmp $
+
+vbe_done:
 
 ; --- Enable A20 line ---
 in al, 0x92
@@ -84,10 +111,11 @@ disk_error:
     jmp $
 
 ; --- Data ---
-boot_drive db 0     ; Saved boot drive number from BIOS
+boot_drive db 0          ; Saved boot drive number from BIOS
 msg     db 'K_OS', 13, 10, 0
 msg_ok  db ' Disk OK', 13, 10, 0
 msg_err db ' Disk ERR', 13, 10, 0
+msg_vbe_err db ' VBE ERR', 13, 10, 0
 
 ; --- GDT ---
 %include "src/boot/gdt.asm"

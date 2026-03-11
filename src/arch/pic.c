@@ -51,11 +51,12 @@ void pic_init(void) {
     outb(PIC2_DATA, ICW4_8086);
     io_wait();
 
-    /* Restore masks — but unmask IRQ 0 (timer) and IRQ 1 (keyboard).
+    /* Restore masks — unmask IRQ 0 (timer), IRQ 1 (keyboard), IRQ 2 (cascade).
      * Mask = 1 means DISABLED, 0 means ENABLED.
-     * 0xFC = 11111100 -> IRQ 0 and IRQ 1 enabled, rest disabled */
-    outb(PIC1_DATA, 0xFC);
-    outb(PIC2_DATA, 0xFF);  /* All slave IRQs disabled for now */
+     * 0xF8 = 11111000 -> IRQ 0, 1, 2 enabled (IRQ 2 = cascade to slave PIC)
+     * 0xEF = 11101111 -> IRQ 12 (mouse) enabled on slave */
+    outb(PIC1_DATA, 0xF8);
+    outb(PIC2_DATA, 0xEF);
 }
 
 void pic_send_eoi(u8 irq) {

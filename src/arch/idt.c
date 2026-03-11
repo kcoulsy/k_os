@@ -10,8 +10,9 @@
 #include "pic.h"
 #include "timer.h"
 #include "keyboard.h"
+#include "mouse.h"
 #include "paging.h"
-#include "console.h"
+#include "display.h"
 
 #define VGA_WHITE   0xF
 #define VGA_YELLOW  0xE
@@ -163,6 +164,9 @@ void irq_handler(registers_t *regs) {
         break;
     case 1:
         keyboard_irq();
+        break;
+    case 12:
+        mouse_irq();
         break;
     default:
         /* Unhandled IRQ — just acknowledge and move on */

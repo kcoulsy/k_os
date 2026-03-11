@@ -16,7 +16,10 @@
 ; These addresses are in the free memory region (below stack at 0x80000)
 PAGE_DIR_PHYS       equ 0x00070000    ; Page directory (4KB)
 PAGE_TABLE_ID       equ 0x00071000    ; Identity mapping page table (4KB)
-PAGE_TABLE_HIGH     equ 0x00072000    ; Higher half page table (4KB)
+PAGE_TABLE_HIGH     equ 0x00072000    ; Higher half page table 0 (4KB)
+PAGE_TABLE_HIGH1    equ 0x00073000    ; Higher half page table 1 (4KB)
+PAGE_TABLE_HIGH2    equ 0x00074000    ; Higher half page table 2 (4KB)
+PAGE_TABLE_HIGH3    equ 0x00075000    ; Higher half page table 3 (4KB)
 
 ; Kernel offset for higher half
 KERNEL_VIRTUAL_BASE equ 0xC0000000
@@ -74,21 +77,64 @@ paging_pre_main:
     add edi, 4
     loop .fill_identity
     
-    ; Step 3: Setup higher half mapping (0xC0000000 -> 0x00000000)
-    ; Page directory index 768 (0xC0000000 >> 22 = 768)
+    ; Step 3: Setup higher half mapping (0xC0000000 -> 0x00000000, 16MB)
+    ; We need 4 page tables for PDE indices 768-771
+
+    ; PDE 768: 0xC0000000 -> 0x00000000 (first 4MB)
     mov eax, PAGE_TABLE_HIGH
     or eax, 0x003           ; Present + R/W
     mov [PAGE_DIR_PHYS + 768 * 4], eax
-    
-    ; Fill page table 768 with same mapping as identity
+
     mov edi, PAGE_TABLE_HIGH
     mov eax, 0x00000003     ; Physical address 0, Present + R/W
     mov ecx, 1024
-.fill_higher:
+.fill_higher0:
     mov [edi], eax
-    add eax, 4096           ; Next 4KB page
+    add eax, 4096
     add edi, 4
-    loop .fill_higher
+    loop .fill_higher0
+
+    ; PDE 769: 0xC0400000 -> 0x00400000 (4-8MB)
+    mov eax, PAGE_TABLE_HIGH1
+    or eax, 0x003
+    mov [PAGE_DIR_PHYS + 769 * 4], eax
+
+    mov edi, PAGE_TABLE_HIGH1
+    mov eax, 0x00400003     ; Physical 4MB, Present + R/W
+    mov ecx, 1024
+.fill_higher1:
+    mov [edi], eax
+    add eax, 4096
+    add edi, 4
+    loop .fill_higher1
+
+    ; PDE 770: 0xC0800000 -> 0x00800000 (8-12MB)
+    mov eax, PAGE_TABLE_HIGH2
+    or eax, 0x003
+    mov [PAGE_DIR_PHYS + 770 * 4], eax
+
+    mov edi, PAGE_TABLE_HIGH2
+    mov eax, 0x00800003
+    mov ecx, 1024
+.fill_higher2:
+    mov [edi], eax
+    add eax, 4096
+    add edi, 4
+    loop .fill_higher2
+
+    ; PDE 771: 0xC0C00000 -> 0x00C00000 (12-16MB)
+    mov eax, PAGE_TABLE_HIGH3
+    or eax, 0x003
+    mov [PAGE_DIR_PHYS + 771 * 4], eax
+
+    mov edi, PAGE_TABLE_HIGH3
+    mov eax, 0x00C00003
+    mov ecx, 1024
+.fill_higher3:
+    mov [edi], eax
+    add eax, 4096
+    add edi, 4
+    loop .fill_higher3
     
     ; Step 4: Enable PSE (4MB pages support) - optional, but useful
     ; For now we use 4KB pages everywhere for simplicity

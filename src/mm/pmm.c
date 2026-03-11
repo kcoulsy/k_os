@@ -3,7 +3,7 @@
  *
  * The bitmap lives as a static array inside the kernel's BSS.
  * Each u32 holds 32 bits = 32 pages = 128KB of physical memory.
- * For 256 pages (1MB) we need 256/32 = 8 u32s = 32 bytes.
+ * For 4096 pages (16MB) we need 4096/32 = 128 u32s = 512 bytes.
  *
  * Bit layout within each u32:
  *   bit 0 = lowest page in that group
@@ -48,22 +48,34 @@ void pmm_init(void) {
         bitmap[i] = 0xFFFFFFFF;
     }
 
-    /* Step 2: Free the usable region between kernel end and stack.
+    /* Step 2: Free usable regions up to 16MB.
      *
-     * Physical memory map for our setup:
+     * Physical memory map:
      *   0x00000 - 0x00FFF  Reserved (IVT, BIOS data)   - stays used
      *   0x01000 - kernel   Kernel image                 - stays used
-     *   kernel_end - 0x7FFFF  FREE for allocation
+     *   kernel_end - 0x6FFFF  FREE for allocation
+     *   0x70000 - 0x72FFF  Bootstrap page tables        - stays used
+     *   0x73000 - 0x7FFFF  FREE for allocation
      *   0x80000 - 0x8FFFF  Stack                        - stays used
      *   0x90000 - 0x9FFFF  Extended BIOS data           - stays used
      *   0xA0000 - 0xFFFFF  Video memory, ROM, MMIO      - stays used
+     *   0x100000 - 0xFFFFFF  FREE (extended memory up to 16MB)
      */
-    /* _kernel_end is a virtual address (0xC00xxxxx). Convert to physical. */
     u32 kernel_end_phys = VIRT_TO_PHYS((u32)&_kernel_end);
     u32 free_start = (kernel_end_phys + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
-    u32 free_end = STACK_BOTTOM;
 
-    for (u32 addr = free_start; addr < free_end; addr += PAGE_SIZE) {
+    /* Free region: kernel_end to 0x6FFFF (below page tables) */
+    for (u32 addr = free_start; addr < 0x70000; addr += PAGE_SIZE) {
+        bitmap_clear(addr_to_page(addr));
+    }
+
+    /* Free region: 0x76000 to 0x7FFFF (above page tables, below stack) */
+    for (u32 addr = 0x76000; addr < STACK_BOTTOM; addr += PAGE_SIZE) {
+        bitmap_clear(addr_to_page(addr));
+    }
+
+    /* Free extended memory: 1MB to 16MB */
+    for (u32 addr = 0x100000; addr < PMM_TOTAL_MEM; addr += PAGE_SIZE) {
         bitmap_clear(addr_to_page(addr));
     }
 }

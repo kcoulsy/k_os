@@ -6,7 +6,7 @@ QEMU = qemu-system-i386
 CFLAGS = -ffreestanding -Wall -Wextra -std=c11 \
          -Isrc/include -Isrc/kernel -Isrc/mm -Isrc/arch \
          -Isrc/drivers -Isrc/fs -Isrc/proc -Isrc/display \
-         -Isrc/shell -Isrc/lib
+         -Isrc/shell -Isrc/lib -Isrc/gui
 LDFLAGS = -T linker.ld --oformat binary
 
 BOOT_BIN = build/boot.bin
@@ -20,22 +20,25 @@ MM_C_SRCS = src/mm/pmm.c src/mm/memory.c src/mm/paging.c src/mm/vmm.c
 
 ARCH_C_SRCS = src/arch/idt.c src/arch/pic.c src/arch/tss.c src/arch/syscall.c
 
-DRIVER_C_SRCS = src/drivers/timer.c src/drivers/keyboard.c src/drivers/ata.c
+DRIVER_C_SRCS = src/drivers/timer.c src/drivers/keyboard.c src/drivers/ata.c src/drivers/mouse.c
 
 FS_C_SRCS = src/fs/vfs.c src/fs/fat32.c src/fs/block.c src/fs/partition.c
 
 PROC_C_SRCS = src/proc/process.c src/proc/scheduler.c src/proc/tasks.c \
               src/proc/user_tasks.c src/proc/elf.c
 
-DISPLAY_C_SRCS = src/display/vga_text.c src/display/console.c
+DISPLAY_C_SRCS = src/display/vga_text.c src/display/console.c \
+                 src/display/framebuffer.c src/display/font.c
 
 SHELL_C_SRCS = src/shell/shell.c
+
+GUI_C_SRCS = src/gui/event.c src/gui/window.c src/gui/desktop.c src/gui/terminal.c
 
 LIB_C_SRCS = src/lib/string.c
 
 ALL_C_SRCS = $(KERNEL_C_SRCS) $(MM_C_SRCS) $(ARCH_C_SRCS) $(DRIVER_C_SRCS) \
              $(FS_C_SRCS) $(PROC_C_SRCS) $(DISPLAY_C_SRCS) $(SHELL_C_SRCS) \
-             $(LIB_C_SRCS)
+             $(GUI_C_SRCS) $(LIB_C_SRCS)
 
 # Generate object file paths: src/X/Y.c -> build/X/Y.o
 ALL_C_OBJS = $(patsubst src/%.c,build/%.o,$(ALL_C_SRCS))

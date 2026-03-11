@@ -1,8 +1,8 @@
 /*
  * main.c - K_OS kernel entry point
  *
- * Initializes all subsystems, displays the splash screen,
- * and drops into the shell command loop.
+ * Initializes all subsystems, sets up the graphical desktop,
+ * and drops into the shell running inside a terminal window.
  */
 
 #include "types.h"
@@ -16,16 +16,17 @@
 #include "tss.h"
 #include "syscall.h"
 #include "vfs.h"
-#include "console.h"
+#include "display.h"
 #include "vga_text.h"
 #include "shell.h"
+#include "framebuffer.h"
+#include "desktop.h"
+#include "terminal.h"
+
+/* Display vtable — global, used by display.h macros */
+display_vtable_t display;
 
 void main(void) {
-    /* Early debug: Write directly to VGA before paging remaps it */
-    volatile char *vga = (volatile char *)0xC00B8000;
-    vga[0] = 'K';
-    vga[1] = 0x0A;
-
     /* Initialize subsystems in dependency order */
     pmm_init();
     paging_init();
@@ -37,20 +38,33 @@ void main(void) {
     tss_init();
     syscall_init();
 
-    /* Initialize display */
-    console_init();
-
     /* Initialize filesystem (non-fatal if no disk) */
     int fs_ok = (vfs_init() == 0);
 
     /* Enable interrupts */
     __asm__ volatile("sti");
 
+    /* Initialize graphical desktop */
+    desktop_init();
+
+    /* Create terminal window */
+    terminal_init();
+
+    /* Wire display vtable to terminal */
+    display.putchar   = terminal_putchar;
+    display.print     = terminal_print;
+    display.print_hex = terminal_print_hex;
+    display.print_dec = terminal_print_dec;
+    display.clear     = terminal_clear;
+    display.readline  = terminal_readline;
+
+    /* Now all console_print / console_readline calls go through the terminal */
+
     /* ASCII splash screen */
-    u8 logo_col = VGA_COLOR(VGA_LTCYAN, VGA_BLACK);
-    u8 welcome_col = VGA_COLOR(VGA_LTGREEN, VGA_BLACK);
-    u8 info_col = VGA_COLOR(VGA_LTGRAY, VGA_BLACK);
-    u8 val_col = VGA_COLOR(VGA_YELLOW, VGA_BLACK);
+    u8 logo_col = 0x0B;    /* LTCYAN on BLACK */
+    u8 welcome_col = 0x0A; /* LTGREEN on BLACK */
+    u8 info_col = 0x07;    /* LTGRAY on BLACK */
+    u8 val_col = 0x0E;     /* YELLOW on BLACK */
 
     console_print("\n", info_col);
     console_print("     _  __           ___  ____\n", logo_col);
@@ -71,11 +85,11 @@ void main(void) {
     if (fs_ok)
         console_print("FAT32 mounted\n", welcome_col);
     else
-        console_print("no disk\n", VGA_COLOR(VGA_LTRED, VGA_BLACK));
+        console_print("no disk\n", 0x0C);
 
     console_print("\n  Type 'help' for available commands.\n\n", info_col);
 
-    /* Enter shell */
+    /* Enter shell (runs inside terminal window) */
     shell_init();
     shell_run();
 
