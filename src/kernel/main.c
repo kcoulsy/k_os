@@ -2,7 +2,7 @@
  * main.c - K_OS kernel entry point
  *
  * Initializes all subsystems, sets up the graphical desktop,
- * and drops into the shell running inside a terminal window.
+ * and runs the compositor loop with cooperative terminal/shell.
  */
 
 #include "types.h"
@@ -22,6 +22,9 @@
 #include "framebuffer.h"
 #include "desktop.h"
 #include "terminal.h"
+#include "compositor.h"
+#include "winsrv.h"
+#include "desktop_shell.h"
 
 /* Display vtable — global, used by display.h macros */
 display_vtable_t display;
@@ -44,11 +47,17 @@ void main(void) {
     /* Enable interrupts */
     __asm__ volatile("sti");
 
-    /* Initialize graphical desktop */
+    /* Initialize graphical desktop (framebuffer, mouse, events, WM) */
     desktop_init();
+
+    /* Initialize window server (per-process event queues) */
+    winsrv_init();
 
     /* Create terminal window */
     terminal_init();
+
+    /* Initialize desktop shell (taskbar) */
+    desktop_shell_init();
 
     /* Wire display vtable to terminal */
     display.putchar   = terminal_putchar;
@@ -58,13 +67,11 @@ void main(void) {
     display.clear     = terminal_clear;
     display.readline  = terminal_readline;
 
-    /* Now all console_print / console_readline calls go through the terminal */
-
     /* ASCII splash screen */
-    u8 logo_col = 0x0B;    /* LTCYAN on BLACK */
-    u8 welcome_col = 0x0A; /* LTGREEN on BLACK */
-    u8 info_col = 0x07;    /* LTGRAY on BLACK */
-    u8 val_col = 0x0E;     /* YELLOW on BLACK */
+    u8 logo_col = 0x0B;
+    u8 welcome_col = 0x0A;
+    u8 info_col = 0x07;
+    u8 val_col = 0x0E;
 
     console_print("\n", info_col);
     console_print("     _  __           ___  ____\n", logo_col);
@@ -76,7 +83,6 @@ void main(void) {
     console_print("         Welcome to K_OS v0.1\n", welcome_col);
     console_print("\n", info_col);
 
-    /* Boot status */
     console_print("  Memory:     ", info_col);
     console_print_dec(pmm_free_pages() * 4, val_col);
     console_print(" KB free\n", info_col);
@@ -88,6 +94,9 @@ void main(void) {
         console_print("no disk\n", 0x0C);
 
     console_print("\n  Type 'help' for available commands.\n\n", info_col);
+
+    /* Render initial frame so splash screen is visible */
+    compositor_frame();
 
     /* Enter shell (runs inside terminal window) */
     shell_init();

@@ -15,6 +15,10 @@
 #define WM_BORDER_WIDTH  1
 #define WM_TITLE_MAX_LEN 64
 
+/* Window flags */
+#define WIN_FLAG_TASKBAR    0x01  /* Always on top, no decorations, excluded from taskbar list */
+#define WIN_FLAG_NODECOR    0x02  /* No title bar or border */
+
 /* Forward declaration */
 typedef struct window window_t;
 
@@ -33,6 +37,10 @@ struct window {
     int content_h;          /* content area height */
     int focused;
     int visible;
+    int maximized;
+    int saved_x, saved_y, saved_w, saved_h;
+    u32 owner_pid;          /* PID of owning process (0 = kernel/unowned) */
+    u32 flags;              /* WIN_FLAG_* */
 
     window_on_key_t on_key;
     window_on_mouse_t on_mouse;
@@ -46,6 +54,9 @@ void wm_init(void);
 /* Create a new window. Returns NULL on failure. */
 window_t *wm_create_window(const char *title, int x, int y, int w, int h);
 
+/* Create a decoration-free window (taskbar, panels). Content fills entire area. */
+window_t *wm_create_window_nodecor(const char *title, int x, int y, int w, int h, u32 flags);
+
 /* Destroy a window */
 void wm_destroy_window(window_t *win);
 
@@ -58,7 +69,16 @@ void wm_handle_event(const event_t *evt);
 /* Compose all windows to the framebuffer back buffer */
 void wm_compose(void);
 
+/* Toggle maximize/restore on a window */
+void wm_toggle_maximize(window_t *win);
+
 /* Get the number of windows */
 int wm_get_window_count(void);
+
+/* Get the internal window array (for winsrv handle-based access) */
+window_t *wm_get_window_by_index(int index);
+
+/* Get the z-order array for iteration */
+window_t **wm_get_z_order(void);
 
 #endif

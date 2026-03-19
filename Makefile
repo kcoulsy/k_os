@@ -32,7 +32,8 @@ DISPLAY_C_SRCS = src/display/vga_text.c src/display/console.c \
 
 SHELL_C_SRCS = src/shell/shell.c
 
-GUI_C_SRCS = src/gui/event.c src/gui/window.c src/gui/desktop.c src/gui/terminal.c
+GUI_C_SRCS = src/gui/event.c src/gui/window.c src/gui/desktop.c src/gui/terminal.c \
+             src/gui/compositor.c src/gui/winsrv.c src/gui/desktop_shell.c
 
 LIB_C_SRCS = src/lib/string.c
 

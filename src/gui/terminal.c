@@ -7,12 +7,12 @@
 
 #include "terminal.h"
 #include "window.h"
-#include "desktop.h"
+#include "winsrv.h"
 #include "framebuffer.h"
 #include "font.h"
 #include "event.h"
 #include "keyboard.h"
-#include "mouse.h"
+#include "compositor.h"
 #include "timer.h"
 #include "string.h"
 
@@ -28,6 +28,7 @@ static term_cell_t grid[TERM_ROWS][TERM_COLS];
 static int cursor_col = 0;
 static int cursor_row = 0;
 static window_t *term_window = NULL;
+static win_handle_t term_handle = WIN_HANDLE_INVALID;
 
 /* Input ring buffer (keyboard -> terminal) */
 #define TERM_INPUT_SIZE 256
@@ -109,13 +110,16 @@ void terminal_init(void) {
     cursor_col = 0;
     cursor_row = 0;
 
-    /* Create terminal window */
+    /* Create terminal window via window server */
     int win_w = TERM_COLS * FONT_WIDTH + 2 * WM_BORDER_WIDTH;
     int win_h = TERM_ROWS * FONT_HEIGHT + WM_TITLE_HEIGHT + WM_BORDER_WIDTH;
-    term_window = wm_create_window("Terminal", 4, 4, win_w, win_h);
-    if (term_window) {
-        term_window->on_key = term_on_key;
-        term_window->on_paint = term_on_paint;
+    term_handle = winsrv_create(0, "Terminal", 4, 4, win_w, win_h);
+    if (term_handle != WIN_HANDLE_INVALID) {
+        term_window = winsrv_get_window(term_handle);
+        if (term_window) {
+            term_window->on_key = term_on_key;
+            term_window->on_paint = term_on_paint;
+        }
     }
 }
 
@@ -209,80 +213,14 @@ void terminal_clear(void) {
 int terminal_readline(char *buf, int max_len) {
     int pos = 0;
     u8 color = 0x0F;  /* white on black */
+    u32 last_frame = 0;
 
     while (pos < max_len - 1) {
-        /* Process GUI events while waiting for input */
+        /* Render a frame if enough time has passed (~50fps) */
         u32 now = timer_get_ticks();
-        static u32 last_frame = 0;
-
-        /* Render a frame if enough time has passed */
         if (now - last_frame >= 2) {
             last_frame = now;
-
-            /* Poll mouse into event queue */
-            static int last_mx = -1, last_my = -1;
-            static u8 last_btns = 0;
-            int mx = mouse_get_x();
-            int my = mouse_get_y();
-            u8 btns = mouse_get_buttons();
-
-            if (mx != last_mx || my != last_my) {
-                event_t evt;
-                evt.type = EVT_MOUSE_MOVE;
-                evt.mouse.x = mx;
-                evt.mouse.y = my;
-                evt.mouse.buttons = btns;
-                event_push(&evt);
-                last_mx = mx;
-                last_my = my;
-            }
-            if (btns != last_btns) {
-                event_t evt;
-                evt.type = EVT_MOUSE_BUTTON;
-                evt.mouse.x = mx;
-                evt.mouse.y = my;
-                evt.mouse.buttons = btns;
-                event_push(&evt);
-                last_btns = btns;
-            }
-
-            /* Dispatch non-keyboard events to WM */
-            event_t evt;
-            while (event_pop(&evt)) {
-                if (evt.type != EVT_KEY_PRESS)
-                    wm_handle_event(&evt);
-            }
-
-            /* Compose and swap */
-            fb_fill_rect(0, 0, FB_WIDTH, FB_HEIGHT, fb_rgb(0x20, 0x40, 0x60));
-            wm_compose();
-
-            /* Draw cursor */
-            {
-                int cmx = mouse_get_x();
-                int cmy = mouse_get_y();
-                u32 *fb = fb_get_backbuffer();
-                u32 pitch = fb_get_pitch();
-                /* Simple 2x2 white cursor dot */
-                for (int dy = 0; dy < 12; dy++) {
-                    int sy = cmy + dy;
-                    if (sy >= FB_HEIGHT) break;
-                    u32 *dst = (u32 *)((u8 *)fb + sy * pitch);
-                    for (int dx = 0; dx < 8; dx++) {
-                        int sx = cmx + dx;
-                        if (sx >= FB_WIDTH) break;
-                        /* Arrow shape */
-                        if (dx <= dy && dy < 12) {
-                            if (dx == 0 || dx == dy || dy == 11)
-                                dst[sx] = fb_rgb(0, 0, 0);
-                            else
-                                dst[sx] = fb_rgb(255, 255, 255);
-                        }
-                    }
-                }
-            }
-
-            fb_swap();
+            compositor_frame();
         }
 
         /* Check terminal input buffer */
@@ -305,6 +243,7 @@ int terminal_readline(char *buf, int max_len) {
             buf[pos++] = c;
             terminal_putchar(c, color);
         } else {
+            /* No input available - wait for next interrupt */
             __asm__ volatile("hlt");
         }
     }

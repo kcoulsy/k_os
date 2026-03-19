@@ -81,6 +81,10 @@ window_t *wm_create_window(const char *title, int x, int y, int w, int h) {
 
     win->focused = 0;
     win->visible = 1;
+    win->maximized = 0;
+    win->saved_x = win->saved_y = win->saved_w = win->saved_h = 0;
+    win->owner_pid = 0;
+    win->flags = 0;
     win->on_key = NULL;
     win->on_mouse = NULL;
     win->on_paint = NULL;
@@ -92,6 +96,54 @@ window_t *wm_create_window(const char *title, int x, int y, int w, int h) {
 
     /* Focus the new window */
     wm_focus_window(win);
+
+    return win;
+}
+
+window_t *wm_create_window_nodecor(const char *title, int x, int y, int w, int h, u32 flags) {
+    if (num_windows >= WM_MAX_WINDOWS) return NULL;
+
+    window_t *win = NULL;
+    for (int i = 0; i < WM_MAX_WINDOWS; i++) {
+        if (!windows[i].visible) {
+            win = &windows[i];
+            break;
+        }
+    }
+    if (!win) return NULL;
+
+    win->x = x;
+    win->y = y;
+    win->width = w;
+    win->height = h;
+    strncpy(win->title, title, WM_TITLE_MAX_LEN - 1);
+    win->title[WM_TITLE_MAX_LEN - 1] = '\0';
+
+    /* No decorations: content fills the entire window */
+    win->content_w = w;
+    win->content_h = h;
+    win->buf_pitch = w * 4;
+
+    u32 buf_size = w * h * 4;
+    u32 pages = (buf_size + PAGE_SIZE - 1) / PAGE_SIZE;
+    win->backbuffer = (u32 *)vmm_alloc_and_map(pages, PAGE_PRESENT | PAGE_RW);
+    if (!win->backbuffer) return NULL;
+    memset(win->backbuffer, 0, buf_size);
+
+    win->focused = 0;
+    win->visible = 1;
+    win->maximized = 0;
+    win->saved_x = win->saved_y = win->saved_w = win->saved_h = 0;
+    win->owner_pid = 0;
+    win->flags = flags | WIN_FLAG_NODECOR;
+    win->on_key = NULL;
+    win->on_mouse = NULL;
+    win->on_paint = NULL;
+    win->user_data = NULL;
+
+    /* Taskbar windows go at the end of z-order (always on top) */
+    z_order[num_windows] = win;
+    num_windows++;
 
     return win;
 }
@@ -152,9 +204,69 @@ void wm_focus_window(window_t *win) {
     win->focused = 1;
 }
 
+/* Reallocate backbuffer after a resize */
+static int realloc_backbuffer(window_t *win) {
+    /* Free old backbuffer */
+    if (win->backbuffer) {
+        u32 old_size = win->content_w * win->content_h * 4;
+        u32 old_pages = (old_size + PAGE_SIZE - 1) / PAGE_SIZE;
+        vmm_free_and_unmap(win->backbuffer, old_pages);
+        win->backbuffer = NULL;
+    }
+
+    /* Recalculate content area */
+    win->content_w = win->width - 2 * WM_BORDER_WIDTH;
+    win->content_h = win->height - WM_TITLE_HEIGHT - WM_BORDER_WIDTH;
+    win->buf_pitch = win->content_w * 4;
+
+    /* Allocate new backbuffer */
+    u32 buf_size = win->content_w * win->content_h * 4;
+    u32 pages = (buf_size + PAGE_SIZE - 1) / PAGE_SIZE;
+    win->backbuffer = (u32 *)vmm_alloc_and_map(pages, PAGE_PRESENT | PAGE_RW);
+    if (!win->backbuffer) return -1;
+    memset(win->backbuffer, 0, buf_size);
+    return 0;
+}
+
+void wm_toggle_maximize(window_t *win) {
+    if (!win || !win->visible) return;
+
+    if (!win->maximized) {
+        /* Save current geometry */
+        win->saved_x = win->x;
+        win->saved_y = win->y;
+        win->saved_w = win->width;
+        win->saved_h = win->height;
+
+        /* Maximize to full screen */
+        win->x = 0;
+        win->y = 0;
+        win->width = FB_WIDTH;
+        win->height = FB_HEIGHT;
+        win->maximized = 1;
+    } else {
+        /* Restore saved geometry */
+        win->x = win->saved_x;
+        win->y = win->saved_y;
+        win->width = win->saved_w;
+        win->height = win->saved_h;
+        win->maximized = 0;
+    }
+
+    realloc_backbuffer(win);
+}
+
 /* Hit test: check if (mx,my) is in the close button area */
 static int hit_close_button(window_t *win, int mx, int my) {
     int bx = win->x + win->width - WM_BORDER_WIDTH - WM_TITLE_HEIGHT;
+    int by = win->y;
+    return mx >= bx && mx < bx + WM_TITLE_HEIGHT &&
+           my >= by && my < by + WM_TITLE_HEIGHT;
+}
+
+/* Hit test: check if (mx,my) is in the maximize button area */
+static int hit_maximize_button(window_t *win, int mx, int my) {
+    int bx = win->x + win->width - WM_BORDER_WIDTH - 2 * WM_TITLE_HEIGHT;
     int by = win->y;
     return mx >= bx && mx < bx + WM_TITLE_HEIGHT &&
            my >= by && my < by + WM_TITLE_HEIGHT;
@@ -225,12 +337,16 @@ void wm_handle_event(const event_t *evt) {
 
                     if (hit_close_button(win, mx, my)) {
                         wm_destroy_window(win);
+                    } else if (hit_maximize_button(win, mx, my)) {
+                        wm_toggle_maximize(win);
                     } else if (hit_title_bar(win, mx, my)) {
-                        /* Start dragging */
-                        dragging = 1;
-                        drag_window = win;
-                        drag_offset_x = mx - win->x;
-                        drag_offset_y = my - win->y;
+                        /* Start dragging (not when maximized) */
+                        if (!win->maximized) {
+                            dragging = 1;
+                            drag_window = win;
+                            drag_offset_x = mx - win->x;
+                            drag_offset_y = my - win->y;
+                        }
                     } else if (hit_content(win, mx, my)) {
                         if (win->on_mouse) {
                             int cx = mx - win->x - WM_BORDER_WIDTH;
@@ -264,6 +380,13 @@ static void draw_window(window_t *win) {
     u32 *fb = fb_get_backbuffer();
     u32 pitch = fb_get_pitch();
 
+    /* Decoration-free windows (taskbar, desktop background) */
+    if (win->flags & WIN_FLAG_NODECOR) {
+        if (win->on_paint) win->on_paint(win);
+        fb_blit(win->x, win->y, win->content_w, win->content_h, win->backbuffer);
+        return;
+    }
+
     u32 title_col = win->focused ? COL_TITLE_ACTIVE : COL_TITLE_INACTIVE;
 
     /* Draw border */
@@ -282,6 +405,16 @@ static void draw_window(window_t *win) {
     fb_fill_rect(cbx, win->y, WM_TITLE_HEIGHT, WM_TITLE_HEIGHT, COL_CLOSE_BG);
     font_draw_char(fb, pitch, cbx + 6, win->y + 2, 'X', COL_CLOSE_X, COL_CLOSE_BG);
 
+    /* Draw maximize/restore button */
+    int mbx = win->x + win->width - WM_BORDER_WIDTH - 2 * WM_TITLE_HEIGHT;
+    u32 max_bg = fb_rgb(0x40, 0xA0, 0x40);
+    fb_fill_rect(mbx, win->y, WM_TITLE_HEIGHT, WM_TITLE_HEIGHT, max_bg);
+    if (win->maximized) {
+        font_draw_char(fb, pitch, mbx + 6, win->y + 2, 'v', COL_TITLE_TEXT, max_bg);
+    } else {
+        font_draw_char(fb, pitch, mbx + 6, win->y + 2, '^', COL_TITLE_TEXT, max_bg);
+    }
+
     /* Blit window content backbuffer */
     if (win->on_paint) win->on_paint(win);
 
@@ -299,4 +432,13 @@ void wm_compose(void) {
 
 int wm_get_window_count(void) {
     return num_windows;
+}
+
+window_t *wm_get_window_by_index(int index) {
+    if (index < 0 || index >= WM_MAX_WINDOWS) return NULL;
+    return &windows[index];
+}
+
+window_t **wm_get_z_order(void) {
+    return z_order;
 }

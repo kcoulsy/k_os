@@ -24,8 +24,26 @@
 #define SYS_YIELD       3   /* yield() - give up CPU */
 #define SYS_GETTICKS    4   /* getticks() - get timer ticks */
 
+/* GUI syscalls */
+#define SYS_WIN_CREATE      10  /* win_create(params_ptr) -> handle */
+#define SYS_WIN_DESTROY     11  /* win_destroy(handle) -> 0 or -1 */
+#define SYS_WIN_GET_BUFFER  12  /* win_get_buffer(handle) -> backbuffer ptr */
+#define SYS_WIN_GET_PITCH   13  /* win_get_pitch(handle) -> pitch */
+#define SYS_WIN_COMMIT      14  /* win_commit(handle) -> 0 */
+#define SYS_WIN_POLL_EVENT  15  /* win_poll_event(event_ptr) -> 1 or 0 */
+#define SYS_WIN_SET_TITLE   16  /* win_set_title(handle, title_ptr) */
+#define SYS_WIN_FOCUS       17  /* win_focus(handle) */
+#define SYS_WIN_LIST        18  /* win_list(info_ptr, max_count) -> count */
+#define SYS_SPAWN           19  /* spawn(name_ptr, entry_ptr) -> pid */
+
 /* Maximum syscall number */
-#define MAX_SYSCALLS    5
+#define MAX_SYSCALLS    20
+
+/* Parameters struct for SYS_WIN_CREATE (passed by pointer in EBX) */
+typedef struct {
+    const char *title;
+    int x, y, w, h;
+} win_create_params_t;
 
 /* Initialize syscall handler */
 void syscall_init(void);

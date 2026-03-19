@@ -29,8 +29,14 @@ process_t *scheduler_next(void);
 /* Called by timer interrupt */
 void scheduler_tick(void);
 
+/* Start running the first process (does not return) */
+void scheduler_start(void);
+
 /* Voluntarily yield CPU to next process */
 void scheduler_yield(void);
+
+/* Unblock a process (make it ready to run again) */
+void scheduler_unblock(process_t *proc);
 
 /* Get number of context switches performed */
 u32 scheduler_get_switches(void);

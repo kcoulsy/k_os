@@ -78,19 +78,25 @@ process_t *scheduler_current(void) {
     return current;
 }
 
-/* Get the next process to run (round-robin) */
+/* Get the next process to run (round-robin, skipping BLOCKED) */
 process_t *scheduler_next(void) {
     if (!ready_queue || ready_count == 0) {
         return NULL;
     }
-    
-    if (ready_count == 1) {
-        return ready_queue;
-    }
-    
-    /* Move to next process in round-robin fashion */
-    ready_queue = ready_queue->next;
-    return ready_queue;
+
+    /* Walk the circular list to find the next READY/RUNNING process */
+    process_t *start = ready_queue->next;
+    process_t *p = start;
+    do {
+        if (p->state == PROC_STATE_READY || p->state == PROC_STATE_RUNNING) {
+            ready_queue = p;
+            return p;
+        }
+        p = p->next;
+    } while (p != start);
+
+    /* All processes are blocked - return NULL (caller should idle) */
+    return NULL;
 }
 
 /* Called by timer interrupt - just tracks time */
@@ -123,45 +129,53 @@ static void start_task(process_t *proc) {
     /* Never returns */
 }
 
+/* Start the scheduler - begin running the first process (does not return) */
+void scheduler_start(void) {
+    process_t *first = scheduler_next();
+    if (!first) {
+        /* No processes to run */
+        while (1) __asm__ volatile("hlt");
+    }
+
+    first->state = PROC_STATE_RUNNING;
+    current = first;
+    start_task(first);
+
+    /* Never returns */
+}
+
 /* Voluntarily yield CPU to next process */
 void scheduler_yield(void) {
     process_t *prev, *next;
-    
-    if (ready_count <= 1) {
-        return;
-    }
-    
+
     prev = current;
     next = scheduler_next();
-    
-    if (!next || next == prev) {
+
+    if (!next) {
+        /* All processes are blocked - idle until an interrupt wakes one */
+        if (prev && prev->state == PROC_STATE_BLOCKED) {
+            __asm__ volatile("sti; hlt");
+            return;
+        }
         return;
     }
-    
-    /* Update states */
+
+    if (next == prev) {
+        return;
+    }
+
+    /* Update states - only set prev to READY if it wasn't explicitly BLOCKED */
     if (prev) {
-        prev->state = PROC_STATE_READY;
+        if (prev->state == PROC_STATE_RUNNING)
+            prev->state = PROC_STATE_READY;
         /* Save current stack pointer */
         __asm__ volatile("mov %%esp, %0" : "=r"(prev->context.esp));
     }
-    
+
     next->state = PROC_STATE_RUNNING;
     current = next;
     context_switches++;
-    
-    /* Debug */
-    console_print("[Switch] ", VGA_CYAN);
-    if (prev) {
-        console_print(prev->name, VGA_WHITE);
-        console_print(" ESP=0x", VGA_WHITE);
-        console_print_hex(prev->context.esp, VGA_YELLOW);
-        console_print(" -> ", VGA_WHITE);
-    }
-    console_print(next->name, VGA_GREEN);
-    console_print(" ESP=0x", VGA_WHITE);
-    console_print_hex(next->context.esp, VGA_YELLOW);
-    console_print("\n", VGA_WHITE);
-    
+
     /* Switch to next process's stack */
     if (next->context.esp == 0) {
         /* First time running this process - start fresh */
@@ -176,8 +190,15 @@ void scheduler_yield(void) {
             : "memory"
         );
     }
-    
+
     /* We return here when another process yields back to us */
+}
+
+/* Unblock a process (make it ready to run again) */
+void scheduler_unblock(process_t *proc) {
+    if (proc && proc->state == PROC_STATE_BLOCKED) {
+        proc->state = PROC_STATE_READY;
+    }
 }
 
 /* Get number of context switches */
