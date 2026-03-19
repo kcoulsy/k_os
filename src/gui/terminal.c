@@ -83,6 +83,21 @@ static void term_on_paint(window_t *win) {
                           cell->ch, cell->fg, cell->bg);
         }
     }
+
+    /* Blinking cursor: draw a block at cursor position every other half-second */
+    u32 ticks = timer_get_ticks();
+    if ((ticks / 50) & 1) {  /* Toggle every 500ms at 100Hz */
+        int cx = cursor_col * FONT_WIDTH;
+        int cy = cursor_row * FONT_HEIGHT;
+        /* Draw a filled cursor block */
+        for (int dy = 0; dy < FONT_HEIGHT; dy++) {
+            u32 *row = (u32 *)((u8 *)buf + (cy + dy) * pitch);
+            for (int dx = 0; dx < FONT_WIDTH; dx++) {
+                if (cx + dx < win->content_w && cy + dy < win->content_h)
+                    row[cx + dx] = 0xCCCCCC;  /* light gray cursor */
+            }
+        }
+    }
 }
 
 /* Scroll the terminal up by one line */

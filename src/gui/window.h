@@ -38,6 +38,7 @@ struct window {
     int focused;
     int visible;
     int maximized;
+    int minimized;
     int saved_x, saved_y, saved_w, saved_h;
     u32 owner_pid;          /* PID of owning process (0 = kernel/unowned) */
     u32 flags;              /* WIN_FLAG_* */
@@ -71,6 +72,12 @@ void wm_compose(void);
 
 /* Toggle maximize/restore on a window */
 void wm_toggle_maximize(window_t *win);
+
+/* Minimize a window (hide from view, still in z-order) */
+void wm_minimize_window(window_t *win);
+
+/* Restore a minimized window */
+void wm_unminimize_window(window_t *win);
 
 /* Get the number of windows */
 int wm_get_window_count(void);

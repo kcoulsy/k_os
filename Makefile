@@ -6,7 +6,7 @@ QEMU = qemu-system-i386
 CFLAGS = -ffreestanding -O2 -Wall -Wextra -std=c11 \
          -Isrc/include -Isrc/kernel -Isrc/mm -Isrc/arch \
          -Isrc/drivers -Isrc/fs -Isrc/proc -Isrc/display \
-         -Isrc/shell -Isrc/lib -Isrc/gui
+         -Isrc/shell -Isrc/lib -Isrc/gui -Isrc/apps
 LDFLAGS = -T linker.ld --oformat binary
 
 BOOT_BIN = build/boot.bin
@@ -28,18 +28,20 @@ PROC_C_SRCS = src/proc/process.c src/proc/scheduler.c src/proc/tasks.c \
               src/proc/user_tasks.c src/proc/elf.c
 
 DISPLAY_C_SRCS = src/display/vga_text.c src/display/console.c \
-                 src/display/framebuffer.c src/display/font.c
+                 src/display/framebuffer.c src/display/font.c src/display/image.c
 
 SHELL_C_SRCS = src/shell/shell.c
 
 GUI_C_SRCS = src/gui/event.c src/gui/window.c src/gui/desktop.c src/gui/terminal.c \
-             src/gui/compositor.c src/gui/winsrv.c src/gui/desktop_shell.c
+             src/gui/compositor.c src/gui/winsrv.c src/gui/desktop_shell.c src/gui/wallpaper.c
 
 LIB_C_SRCS = src/lib/string.c
 
+APPS_C_SRCS = src/apps/calculator.c
+
 ALL_C_SRCS = $(KERNEL_C_SRCS) $(MM_C_SRCS) $(ARCH_C_SRCS) $(DRIVER_C_SRCS) \
              $(FS_C_SRCS) $(PROC_C_SRCS) $(DISPLAY_C_SRCS) $(SHELL_C_SRCS) \
-             $(GUI_C_SRCS) $(LIB_C_SRCS)
+             $(GUI_C_SRCS) $(LIB_C_SRCS) $(APPS_C_SRCS)
 
 # Generate object file paths: src/X/Y.c -> build/X/Y.o
 ALL_C_OBJS = $(patsubst src/%.c,build/%.o,$(ALL_C_SRCS))

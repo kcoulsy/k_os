@@ -82,6 +82,7 @@ window_t *wm_create_window(const char *title, int x, int y, int w, int h) {
     win->focused = 0;
     win->visible = 1;
     win->maximized = 0;
+    win->minimized = 0;
     win->saved_x = win->saved_y = win->saved_w = win->saved_h = 0;
     win->owner_pid = 0;
     win->flags = 0;
@@ -133,6 +134,7 @@ window_t *wm_create_window_nodecor(const char *title, int x, int y, int w, int h
     win->focused = 0;
     win->visible = 1;
     win->maximized = 0;
+    win->minimized = 0;
     win->saved_x = win->saved_y = win->saved_w = win->saved_h = 0;
     win->owner_pid = 0;
     win->flags = flags | WIN_FLAG_NODECOR;
@@ -256,6 +258,27 @@ void wm_toggle_maximize(window_t *win) {
     realloc_backbuffer(win);
 }
 
+void wm_minimize_window(window_t *win) {
+    if (!win || !win->visible || win->minimized) return;
+    win->minimized = 1;
+    win->focused = 0;
+
+    /* Focus the next visible non-minimized window below */
+    for (int i = num_windows - 1; i >= 0; i--) {
+        window_t *w = z_order[i];
+        if (w && w->visible && !w->minimized && !(w->flags & WIN_FLAG_TASKBAR)) {
+            w->focused = 1;
+            break;
+        }
+    }
+}
+
+void wm_unminimize_window(window_t *win) {
+    if (!win || !win->visible || !win->minimized) return;
+    win->minimized = 0;
+    wm_focus_window(win);
+}
+
 /* Hit test: check if (mx,my) is in the close button area */
 static int hit_close_button(window_t *win, int mx, int my) {
     int bx = win->x + win->width - WM_BORDER_WIDTH - WM_TITLE_HEIGHT;
@@ -267,6 +290,14 @@ static int hit_close_button(window_t *win, int mx, int my) {
 /* Hit test: check if (mx,my) is in the maximize button area */
 static int hit_maximize_button(window_t *win, int mx, int my) {
     int bx = win->x + win->width - WM_BORDER_WIDTH - 2 * WM_TITLE_HEIGHT;
+    int by = win->y;
+    return mx >= bx && mx < bx + WM_TITLE_HEIGHT &&
+           my >= by && my < by + WM_TITLE_HEIGHT;
+}
+
+/* Hit test: check if (mx,my) is in the minimize button area */
+static int hit_minimize_button(window_t *win, int mx, int my) {
+    int bx = win->x + win->width - WM_BORDER_WIDTH - 3 * WM_TITLE_HEIGHT;
     int by = win->y;
     return mx >= bx && mx < bx + WM_TITLE_HEIGHT &&
            my >= by && my < by + WM_TITLE_HEIGHT;
@@ -294,12 +325,15 @@ static int hit_window(window_t *win, int mx, int my) {
 
 void wm_handle_event(const event_t *evt) {
     if (evt->type == EVT_KEY_PRESS || evt->type == EVT_KEY_RELEASE) {
-        /* Keyboard events go to the focused window */
-        if (num_windows > 0) {
-            window_t *focused = z_order[num_windows - 1];
-            if (focused && focused->on_key && evt->type == EVT_KEY_PRESS) {
-                focused->on_key(focused, evt->key.key, evt->key.modifiers);
+        /* Keyboard events go to the topmost non-taskbar focused window */
+        for (int i = num_windows - 1; i >= 0; i--) {
+            window_t *win = z_order[i];
+            if (!win || !win->visible || win->minimized) continue;
+            if (win->flags & WIN_FLAG_TASKBAR) continue;
+            if (win->on_key && evt->type == EVT_KEY_PRESS) {
+                win->on_key(win, evt->key.key, evt->key.modifiers);
             }
+            break;
         }
         return;
     }
@@ -328,30 +362,41 @@ void wm_handle_event(const event_t *evt) {
         if (just_pressed & MOUSE_LEFT) {
             for (int i = num_windows - 1; i >= 0; i--) {
                 window_t *win = z_order[i];
-                if (!win || !win->visible) continue;
+                if (!win || !win->visible || win->minimized) continue;
 
                 if (hit_window(win, mx, my)) {
-                    /* Focus this window */
-                    if (!win->focused)
-                        wm_focus_window(win);
-
-                    if (hit_close_button(win, mx, my)) {
-                        wm_destroy_window(win);
-                    } else if (hit_maximize_button(win, mx, my)) {
-                        wm_toggle_maximize(win);
-                    } else if (hit_title_bar(win, mx, my)) {
-                        /* Start dragging (not when maximized) */
-                        if (!win->maximized) {
-                            dragging = 1;
-                            drag_window = win;
-                            drag_offset_x = mx - win->x;
-                            drag_offset_y = my - win->y;
-                        }
-                    } else if (hit_content(win, mx, my)) {
+                    /* NODECOR windows: deliver clicks directly, no dragging */
+                    if (win->flags & WIN_FLAG_NODECOR) {
                         if (win->on_mouse) {
-                            int cx = mx - win->x - WM_BORDER_WIDTH;
-                            int cy = my - win->y - WM_TITLE_HEIGHT;
+                            int cx = mx - win->x;
+                            int cy = my - win->y;
                             win->on_mouse(win, cx, cy, buttons);
+                        }
+                    } else {
+                        /* Focus this window */
+                        if (!win->focused)
+                            wm_focus_window(win);
+
+                        if (hit_close_button(win, mx, my)) {
+                            wm_destroy_window(win);
+                        } else if (hit_minimize_button(win, mx, my)) {
+                            wm_minimize_window(win);
+                        } else if (hit_maximize_button(win, mx, my)) {
+                            wm_toggle_maximize(win);
+                        } else if (hit_title_bar(win, mx, my)) {
+                            /* Start dragging (not when maximized) */
+                            if (!win->maximized) {
+                                dragging = 1;
+                                drag_window = win;
+                                drag_offset_x = mx - win->x;
+                                drag_offset_y = my - win->y;
+                            }
+                        } else if (hit_content(win, mx, my)) {
+                            if (win->on_mouse) {
+                                int cx = mx - win->x - WM_BORDER_WIDTH;
+                                int cy = my - win->y - WM_TITLE_HEIGHT;
+                                win->on_mouse(win, cx, cy, buttons);
+                            }
                         }
                     }
                     break;  /* Only top window gets the click */
@@ -362,10 +407,18 @@ void wm_handle_event(const event_t *evt) {
         /* Deliver mouse moves to focused window's content area */
         if (evt->type == EVT_MOUSE_MOVE && num_windows > 0) {
             window_t *focused = z_order[num_windows - 1];
-            if (focused && focused->on_mouse && hit_content(focused, mx, my)) {
-                int cx = mx - focused->x - WM_BORDER_WIDTH;
-                int cy = my - focused->y - WM_TITLE_HEIGHT;
-                focused->on_mouse(focused, cx, cy, buttons);
+            if (focused && focused->on_mouse && !focused->minimized) {
+                if (focused->flags & WIN_FLAG_NODECOR) {
+                    if (hit_window(focused, mx, my)) {
+                        int cx = mx - focused->x;
+                        int cy = my - focused->y;
+                        focused->on_mouse(focused, cx, cy, buttons);
+                    }
+                } else if (hit_content(focused, mx, my)) {
+                    int cx = mx - focused->x - WM_BORDER_WIDTH;
+                    int cy = my - focused->y - WM_TITLE_HEIGHT;
+                    focused->on_mouse(focused, cx, cy, buttons);
+                }
             }
         }
 
@@ -375,7 +428,7 @@ void wm_handle_event(const event_t *evt) {
 
 /* Draw a single window to the framebuffer back buffer */
 static void draw_window(window_t *win) {
-    if (!win || !win->visible) return;
+    if (!win || !win->visible || win->minimized) return;
 
     u32 *fb = fb_get_backbuffer();
     u32 pitch = fb_get_pitch();
@@ -400,19 +453,70 @@ static void draw_window(window_t *win) {
     font_draw_string(fb, pitch, win->x + WM_BORDER_WIDTH + 4,
                      win->y + 2, win->title, COL_TITLE_TEXT, title_col);
 
-    /* Draw close button */
+    /* Draw close button (X icon) */
     int cbx = win->x + win->width - WM_BORDER_WIDTH - WM_TITLE_HEIGHT;
     fb_fill_rect(cbx, win->y, WM_TITLE_HEIGHT, WM_TITLE_HEIGHT, COL_CLOSE_BG);
-    font_draw_char(fb, pitch, cbx + 6, win->y + 2, 'X', COL_CLOSE_X, COL_CLOSE_BG);
+    {
+        u32 ic = COL_CLOSE_X;
+        int ox = cbx + 5, oy = win->y + 5;
+        /* Draw a 10x10 X shape, 2px thick lines */
+        for (int i = 0; i < 10; i++) {
+            fb_put_pixel(ox + i, oy + i, ic);
+            fb_put_pixel(ox + i + 1, oy + i, ic);
+            fb_put_pixel(ox + 9 - i, oy + i, ic);
+            fb_put_pixel(ox + 9 - i - 1, oy + i, ic);
+        }
+    }
 
     /* Draw maximize/restore button */
     int mbx = win->x + win->width - WM_BORDER_WIDTH - 2 * WM_TITLE_HEIGHT;
-    u32 max_bg = fb_rgb(0x40, 0xA0, 0x40);
-    fb_fill_rect(mbx, win->y, WM_TITLE_HEIGHT, WM_TITLE_HEIGHT, max_bg);
-    if (win->maximized) {
-        font_draw_char(fb, pitch, mbx + 6, win->y + 2, 'v', COL_TITLE_TEXT, max_bg);
-    } else {
-        font_draw_char(fb, pitch, mbx + 6, win->y + 2, '^', COL_TITLE_TEXT, max_bg);
+    fb_fill_rect(mbx, win->y, WM_TITLE_HEIGHT, WM_TITLE_HEIGHT, title_col);
+    {
+        u32 ic = COL_TITLE_TEXT;
+        int ox = mbx + 5, oy = win->y + 4;
+        if (win->maximized) {
+            /* Restore icon: two overlapping rectangles */
+            /* Back rectangle (offset +2, -2) */
+            for (int i = 0; i < 8; i++) {
+                fb_put_pixel(ox + 2 + i, oy, ic);
+                fb_put_pixel(ox + 2 + i, oy + 7, ic);
+            }
+            fb_put_pixel(ox + 2, oy + 1, ic);
+            fb_put_pixel(ox + 9, oy + 1, ic);
+            /* Front rectangle */
+            for (int i = 0; i < 8; i++) {
+                fb_put_pixel(ox + i, oy + 4, ic);
+                fb_put_pixel(ox + i, oy + 11, ic);
+            }
+            for (int j = 4; j <= 11; j++) {
+                fb_put_pixel(ox, oy + j, ic);
+                fb_put_pixel(ox + 7, oy + j, ic);
+            }
+        } else {
+            /* Maximize icon: single rectangle outline */
+            for (int i = 0; i < 10; i++) {
+                fb_put_pixel(ox + i, oy, ic);
+                fb_put_pixel(ox + i, oy + 1, ic);  /* thick top bar */
+                fb_put_pixel(ox + i, oy + 9, ic);
+            }
+            for (int j = 0; j <= 9; j++) {
+                fb_put_pixel(ox, oy + j, ic);
+                fb_put_pixel(ox + 9, oy + j, ic);
+            }
+        }
+    }
+
+    /* Draw minimize button (horizontal line) */
+    int mnx = win->x + win->width - WM_BORDER_WIDTH - 3 * WM_TITLE_HEIGHT;
+    fb_fill_rect(mnx, win->y, WM_TITLE_HEIGHT, WM_TITLE_HEIGHT, title_col);
+    {
+        u32 ic = COL_TITLE_TEXT;
+        int ox = mnx + 5, oy = win->y + 13;
+        /* Horizontal bar, 10px wide, 2px tall */
+        for (int i = 0; i < 10; i++) {
+            fb_put_pixel(ox + i, oy, ic);
+            fb_put_pixel(ox + i, oy + 1, ic);
+        }
     }
 
     /* Blit window content backbuffer */

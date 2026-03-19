@@ -14,6 +14,7 @@
 #include "window.h"
 #include "timer.h"
 #include "string.h"
+#include "wallpaper.h"
 
 /* Desktop background color */
 #define DESKTOP_BG fb_rgb(0x20, 0x40, 0x60)
@@ -113,6 +114,7 @@ void desktop_init(void) {
     mouse_init();
     event_init();
     wm_init();
+    wallpaper_init();
 }
 
 void desktop_run(void) {

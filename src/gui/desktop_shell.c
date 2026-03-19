@@ -114,8 +114,17 @@ static void taskbar_on_mouse(window_t *win, int x, int y, u8 buttons) {
     int bx = BTN_START_X;
     for (int i = 0; i < taskbar_item_count; i++) {
         if (x >= bx && x < bx + BTN_WIDTH) {
-            /* Focus this window */
-            winsrv_focus(taskbar_items[i].handle);
+            window_t *target = winsrv_get_window(taskbar_items[i].handle);
+            if (target && target->minimized) {
+                /* Restore minimized window */
+                wm_unminimize_window(target);
+            } else if (taskbar_items[i].focused) {
+                /* Already focused - minimize it */
+                if (target) wm_minimize_window(target);
+            } else {
+                /* Focus this window */
+                winsrv_focus(taskbar_items[i].handle);
+            }
             return;
         }
         bx += BTN_WIDTH + BTN_MARGIN;
@@ -138,23 +147,23 @@ void desktop_shell_init(void) {
 }
 
 void desktop_shell_update(void) {
-    /* Taskbar is repainted every frame via on_paint callback in wm_compose.
-     * Ensure taskbar stays at top of z-order. */
+    /* Ensure taskbar is drawn last (top of z-order) without stealing focus */
     if (taskbar_win && taskbar_win->visible) {
-        /* Move taskbar to top of z-order if it's not already */
         int num = wm_get_window_count();
         window_t **z = wm_get_z_order();
         if (num > 0 && z[num - 1] != taskbar_win) {
-            wm_focus_window(taskbar_win);
-            /* But don't mark it as visually focused */
-            taskbar_win->focused = 0;
-            /* Restore focus indicator on the actual top app window */
-            for (int i = num - 2; i >= 0; i--) {
-                if (z[i] && z[i]->visible && !(z[i]->flags & WIN_FLAG_TASKBAR)) {
-                    z[i]->focused = 1;
-                    break;
-                }
+            /* Find taskbar in z-order and move it to the end */
+            int idx = -1;
+            for (int i = 0; i < num; i++) {
+                if (z[i] == taskbar_win) { idx = i; break; }
+            }
+            if (idx >= 0) {
+                for (int i = idx; i < num - 1; i++)
+                    z[i] = z[i + 1];
+                z[num - 1] = taskbar_win;
             }
         }
+        /* Taskbar should never be visually focused */
+        taskbar_win->focused = 0;
     }
 }

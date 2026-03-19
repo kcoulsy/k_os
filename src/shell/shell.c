@@ -11,6 +11,7 @@
 #include "vfs.h"
 #include "string.h"
 #include "port.h"
+#include "calculator.h"
 
 #define MAX_CMD_LEN   256
 #define MAX_ARGS      16
@@ -94,6 +95,7 @@ static void cmd_pwd(int argc, char **argv);
 static void cmd_touch(int argc, char **argv);
 static void cmd_mkdir(int argc, char **argv);
 static void cmd_rm(int argc, char **argv);
+static void cmd_calc(int argc, char **argv);
 
 typedef struct {
     const char *name;
@@ -115,6 +117,7 @@ static const shell_command_t commands[] = {
     { "uname",    "Print system information",    cmd_uname    },
     { "reboot",   "Reboot the system",           cmd_reboot   },
     { "shutdown", "Shut down the system",        cmd_shutdown },
+    { "calc",     "Open calculator",             cmd_calc     },
     { NULL, NULL, NULL }
 };
 
@@ -305,6 +308,12 @@ static void cmd_shutdown(int argc, char **argv) {
     console_print("System halted.\n", VGA_COLOR(VGA_LTGRAY, VGA_BLACK));
     for (;;)
         __asm__ volatile("hlt");
+}
+
+static void cmd_calc(int argc, char **argv) {
+    (void)argc;
+    (void)argv;
+    calculator_open();
 }
 
 static void cmd_pwd(int argc, char **argv) {

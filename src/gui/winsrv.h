@@ -44,6 +44,7 @@ typedef struct {
     char title[WM_TITLE_MAX_LEN];
     u32 owner_pid;
     int focused;
+    int minimized;
 } win_info_t;
 
 /* Initialize the window server */

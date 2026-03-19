@@ -19,6 +19,8 @@
 #include "winsrv.h"
 #include "desktop_shell.h"
 #include "timer.h"
+#include "wallpaper.h"
+#include "image.h"
 
 /* Desktop background color */
 #define DESKTOP_BG fb_rgb(0x20, 0x40, 0x60)
@@ -168,8 +170,14 @@ void compositor_frame(void) {
     /* Keep taskbar on top */
     desktop_shell_update();
 
-    /* Compose frame */
-    fb_fill_rect(0, 0, FB_WIDTH, FB_HEIGHT, DESKTOP_BG);
+    /* Compose frame: draw wallpaper or solid background */
+    const image_t *wp = wallpaper_get();
+    if (wp) {
+        image_blit(fb_get_backbuffer(), fb_get_pitch(),
+                   FB_WIDTH, FB_HEIGHT, 0, 0, wp);
+    } else {
+        fb_fill_rect(0, 0, FB_WIDTH, FB_HEIGHT, DESKTOP_BG);
+    }
     wm_compose();
     draw_cursor();
     fb_swap();

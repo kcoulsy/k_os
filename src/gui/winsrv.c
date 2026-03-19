@@ -142,6 +142,7 @@ int winsrv_list(win_info_t *out, int max_count) {
         out[count].title[WM_TITLE_MAX_LEN - 1] = '\0';
         out[count].owner_pid = win->owner_pid;
         out[count].focused = win->focused;
+        out[count].minimized = win->minimized;
         count++;
     }
 
