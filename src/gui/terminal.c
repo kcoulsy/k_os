@@ -86,7 +86,7 @@ static void term_on_paint(window_t *win) {
 
     /* Blinking cursor: draw a block at cursor position every other half-second */
     u32 ticks = timer_get_ticks();
-    if ((ticks / 50) & 1) {  /* Toggle every 500ms at 100Hz */
+    if ((ticks / 250) & 1) {  /* Toggle every 500ms at 500Hz */
         int cx = cursor_col * FONT_WIDTH;
         int cy = cursor_row * FONT_HEIGHT;
         /* Draw a filled cursor block */
@@ -233,9 +233,9 @@ int terminal_readline(char *buf, int max_len) {
     u32 last_frame = 0;
 
     while (pos < max_len - 1) {
-        /* Render a frame if enough time has passed (~50fps) */
+        /* Render a frame if enough time has passed (~100fps) */
         u32 now = timer_get_ticks();
-        if (now - last_frame >= 2) {
+        if (now - last_frame >= 5) {
             last_frame = now;
             compositor_frame();
         }

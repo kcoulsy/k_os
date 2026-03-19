@@ -18,7 +18,7 @@
 #define PIT_FREQ      1193182
 
 /* Target frequency (ticks per second) */
-#define TARGET_HZ     100
+#define TARGET_HZ     500
 
 static volatile u32 ticks = 0;
 

@@ -11,8 +11,8 @@
 #include "types.h"
 #include "process.h"
 
-/* Time slice in timer ticks (each tick = 10ms at 100Hz) */
-#define SCHEDULER_QUANTUM   5
+/* Time slice in timer ticks (each tick = 2ms at 500Hz) */
+#define SCHEDULER_QUANTUM   25
 
 /* Initialize the scheduler */
 void scheduler_init(void);

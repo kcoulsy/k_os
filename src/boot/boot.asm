@@ -28,21 +28,63 @@ int 0x10
 mov al, ':'
 int 0x10
 
-; --- Load kernel from disk into 0x10000 ---
+; --- Load kernel from disk into 0x10000 (256KB = 4 x 64KB) ---
 ; Reset disk system first
 mov ah, 0x00
 mov dl, [boot_drive]
 int 0x13
 
-; Read 128 sectors (64KB) to 0x10000 — covers our ~47KB kernel
+; Chunk 1: 128 sectors (64KB) starting at LBA 1 (sector 2)
 mov ax, 0x1000
 mov es, ax
-xor bx, bx          ; ES:BX = 0x1000:0x0000 = phys 0x10000
+xor bx, bx              ; ES:BX = 0x1000:0x0000 = phys 0x10000
 mov ah, 0x02
-mov al, 128          ; 128 sectors = 64KB
-mov ch, 0            ; Cylinder 0
-mov cl, 2            ; Start at sector 2 (after boot sector)
-mov dh, 0            ; Head 0
+mov al, 128
+mov ch, 0               ; Cylinder 0
+mov cl, 2               ; Sector 2
+mov dh, 0               ; Head 0
+mov dl, [boot_drive]
+int 0x13
+jc disk_error
+
+; Chunk 2: next 128 sectors to phys 0x20000
+; LBA 129 = CHS(3, 1, 4) on floppy (18 spt, 2 heads)
+mov ax, 0x2000
+mov es, ax
+xor bx, bx
+mov ah, 0x02
+mov al, 128
+mov ch, 3               ; Cylinder 3
+mov cl, 4               ; Sector 4
+mov dh, 1               ; Head 1
+mov dl, [boot_drive]
+int 0x13
+jc disk_error
+
+; Chunk 3: next 128 sectors to phys 0x30000
+; LBA 257 = CHS(7, 0, 6)
+mov ax, 0x3000
+mov es, ax
+xor bx, bx
+mov ah, 0x02
+mov al, 128
+mov ch, 7               ; Cylinder 7
+mov cl, 6               ; Sector 6
+mov dh, 0               ; Head 0
+mov dl, [boot_drive]
+int 0x13
+jc disk_error
+
+; Chunk 4: next 128 sectors to phys 0x40000
+; LBA 385 = CHS(10, 1, 8)
+mov ax, 0x4000
+mov es, ax
+xor bx, bx
+mov ah, 0x02
+mov al, 128
+mov ch, 10              ; Cylinder 10
+mov cl, 8               ; Sector 8
+mov dh, 1               ; Head 1
 mov dl, [boot_drive]
 int 0x13
 jc disk_error
@@ -50,20 +92,20 @@ jc disk_error
 mov si, msg_ok
 call print_string
 
-; --- Set VBE video mode 1024x768x32 ---
-; Get mode info for mode 0x118 into buffer at 0x500
+; --- Set VBE video mode 1280x1024x32 ---
+; Get mode info for mode 0x11B into buffer at 0x500
 mov ax, 0x0000
 mov es, ax
 mov di, 0x500       ; Store VBE mode info at phys 0x500
 mov ax, 0x4F01      ; VBE: Get mode info
-mov cx, 0x0118      ; Mode 0x118 = 1024x768x32
+mov cx, 0x011B      ; Mode 0x11B = 1280x1024x32
 int 0x10
 cmp ax, 0x004F
 jne vbe_error
 
 ; Set the mode (bit 14 = use linear framebuffer)
 mov ax, 0x4F02
-mov bx, 0x4118      ; 0x4000 | 0x118 = linear FB + mode 0x118
+mov bx, 0x411B      ; 0x4000 | 0x11B = linear FB + mode 0x11B
 int 0x10
 cmp ax, 0x004F
 jne vbe_error
@@ -113,9 +155,9 @@ disk_error:
 ; --- Data ---
 boot_drive db 0          ; Saved boot drive number from BIOS
 msg     db 'K_OS', 13, 10, 0
-msg_ok  db ' Disk OK', 13, 10, 0
-msg_err db ' Disk ERR', 13, 10, 0
-msg_vbe_err db ' VBE ERR', 13, 10, 0
+msg_ok  db ' OK', 13, 10, 0
+msg_err db ' ERR', 13, 10, 0
+msg_vbe_err db ' VBE', 13, 10, 0
 
 ; --- GDT ---
 %include "src/boot/gdt.asm"

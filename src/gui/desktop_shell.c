@@ -77,9 +77,11 @@ static win_handle_t menu_handle = WIN_HANDLE_INVALID;
 static window_t *menu_win = NULL;
 static int menu_hover_index = -1;  /* which item is hovered */
 
-/* Track mouse button state for edge detection */
-static u8 prev_taskbar_buttons = 0;
-static u8 prev_menu_buttons = 0;
+/*
+ * Note: The window manager (window.c) already does button edge detection.
+ * NODECOR on_mouse callbacks are only invoked on fresh left-click (just_pressed).
+ * So we don't need our own prev_buttons tracking here.
+ */
 
 /* Draw a filled button */
 static void draw_button(u32 *buf, u32 pitch, int x, int y, int w, int h,
@@ -120,6 +122,22 @@ static void menu_on_paint(window_t *win) {
     u32 pitch = win->buf_pitch;
     int w = win->content_w;
     int h = win->content_h;
+
+    /* Compute hover from global mouse position (since WM doesn't deliver
+     * mouse-move events to non-focused NODECOR windows) */
+    {
+        int mx = mouse_get_x() - win->x;
+        int my = mouse_get_y() - win->y;
+        int item_y_start = MENU_PADDING + 1;
+        if (mx >= 0 && mx < w &&
+            my >= item_y_start && my < item_y_start + (int)APP_COUNT * MENU_ITEM_H) {
+            menu_hover_index = (my - item_y_start) / MENU_ITEM_H;
+            if (menu_hover_index >= (int)APP_COUNT)
+                menu_hover_index = -1;
+        } else {
+            menu_hover_index = -1;
+        }
+    }
 
     /* Fill background */
     for (int y = 0; y < h; y++) {
@@ -186,15 +204,14 @@ static void menu_on_mouse(window_t *win, int x, int y, u8 buttons) {
         menu_hover_index = -1;
     }
 
-    /* Detect click (button down edge) */
-    if ((buttons & 0x01) && !(prev_menu_buttons & 0x01)) {
+    /* WM only calls us on fresh left-click, so just act on it */
+    if (buttons & 0x01) {
         if (menu_hover_index >= 0 && menu_hover_index < (int)APP_COUNT) {
             void (*launch)(void) = app_list[menu_hover_index].launch;
             start_menu_hide();
             launch();
         }
     }
-    prev_menu_buttons = buttons;
 }
 
 static void start_menu_show(void) {
@@ -302,10 +319,8 @@ static void taskbar_on_paint(window_t *win) {
 static void taskbar_on_mouse(window_t *win, int x, int y, u8 buttons) {
     (void)win;
 
-    /* Only handle left click (edge: press down) */
-    int clicked = (buttons & 0x01) && !(prev_taskbar_buttons & 0x01);
-    prev_taskbar_buttons = buttons;
-    if (!clicked) return;
+    /* WM only calls NODECOR on_mouse on fresh left-click */
+    if (!(buttons & 0x01)) return;
 
     /* Check button row bounds */
     if (y < BTN_Y || y >= BTN_Y + BTN_HEIGHT) {
