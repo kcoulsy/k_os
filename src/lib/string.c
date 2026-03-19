@@ -6,16 +6,67 @@
 
 void *memset(void *dest, int val, u32 count) {
     u8 *d = (u8 *)dest;
-    for (u32 i = 0; i < count; i++)
-        d[i] = (u8)val;
+
+    /* Handle unaligned head */
+    while (count && ((u32)d & 3)) {
+        *d++ = (u8)val;
+        count--;
+    }
+
+    /* Fill 4 bytes at a time using rep stosl */
+    if (count >= 4) {
+        u32 val32 = (u8)val;
+        val32 |= val32 << 8;
+        val32 |= val32 << 16;
+        u32 dwords = count >> 2;
+        /* rep stosl advances EDI automatically */
+        __asm__ volatile(
+            "cld\n\t"
+            "rep stosl"
+            : "+D"(d), "+c"(dwords)
+            : "a"(val32)
+            : "memory"
+        );
+        /* d is now advanced past the dwords region */
+        count &= 3;
+    }
+
+    /* Handle remaining bytes */
+    while (count--)
+        *d++ = (u8)val;
+
     return dest;
 }
 
 void *memcpy(void *dest, const void *src, u32 count) {
     u8 *d = (u8 *)dest;
     const u8 *s = (const u8 *)src;
-    for (u32 i = 0; i < count; i++)
-        d[i] = s[i];
+
+    /* Handle unaligned head */
+    while (count && ((u32)d & 3)) {
+        *d++ = *s++;
+        count--;
+    }
+
+    /* Copy 4 bytes at a time using rep movsl */
+    if (count >= 4) {
+        u32 dwords = count >> 2;
+        /* rep movsl advances EDI and ESI automatically */
+        __asm__ volatile(
+            "cld\n\t"
+            "rep movsl"
+            : "+D"(d), "+S"(s), "+c"(dwords)
+            :
+            : "memory"
+        );
+        /* d and s are now advanced past the dwords region */
+        count &= 3;
+    }
+
+    /* Handle remaining bytes */
+    while (count--)
+        *d++ = *s++;
+
     return dest;
 }
 

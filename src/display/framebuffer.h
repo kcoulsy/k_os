@@ -10,9 +10,11 @@
 
 #include "types.h"
 
-/* Screen dimensions */
-#define FB_WIDTH    1024
-#define FB_HEIGHT   768
+/* Screen dimensions (set by fb_init from VBE mode info) */
+extern u32 fb_width;
+extern u32 fb_height;
+#define FB_WIDTH    ((int)fb_width)
+#define FB_HEIGHT   ((int)fb_height)
 
 /* Where we map the framebuffer in virtual memory */
 #define FB_VIRT_BASE    0xD0000000
@@ -37,10 +39,16 @@ void fb_blit(int x, int y, int w, int h, const u32 *pixels);
 /* Copy the back buffer to the real framebuffer */
 void fb_swap(void);
 
+/* Copy only a region of the back buffer to the real framebuffer */
+void fb_swap_rect(int x, int y, int w, int h);
+
 /* Get the back buffer pointer (for direct drawing) */
 u32 *fb_get_backbuffer(void);
 
-/* Get the pitch (bytes per scanline) */
+/* Get the back buffer pitch (bytes per scanline, always width*4) */
 u32 fb_get_pitch(void);
+
+/* Get the hardware bytes per pixel (3 or 4) */
+u32 fb_get_bpp(void);
 
 #endif

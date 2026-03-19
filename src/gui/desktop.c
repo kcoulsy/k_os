@@ -119,9 +119,9 @@ void desktop_run(void) {
     u32 last_tick = 0;
 
     while (1) {
-        /* Wait for next frame (~30fps = every 3 ticks at 100Hz) */
+        /* Wait for next frame (~50fps = every 2 ticks at 100Hz) */
         u32 now = timer_get_ticks();
-        if (now - last_tick < 3) {
+        if (now - last_tick < 2) {
             __asm__ volatile("hlt");
             continue;
         }

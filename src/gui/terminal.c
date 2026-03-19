@@ -216,7 +216,7 @@ int terminal_readline(char *buf, int max_len) {
         static u32 last_frame = 0;
 
         /* Render a frame if enough time has passed */
-        if (now - last_frame >= 3) {
+        if (now - last_frame >= 2) {
             last_frame = now;
 
             /* Poll mouse into event queue */

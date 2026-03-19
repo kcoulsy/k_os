@@ -18,8 +18,8 @@
 #define PS2_DATA    0x60
 #define PS2_CMD     0x64
 
-static int mouse_x = FB_WIDTH / 2;
-static int mouse_y = FB_HEIGHT / 2;
+static int mouse_x = 0;
+static int mouse_y = 0;
 static u8 mouse_buttons = 0;
 
 /* 3-byte packet state machine */
@@ -74,9 +74,19 @@ void mouse_init(void) {
     mouse_write(0xF6);
     mouse_read();            /* ACK */
 
+    /* Set sample rate to 200 samples/sec for smoother movement */
+    mouse_write(0xF3);      /* Set sample rate command */
+    mouse_read();            /* ACK */
+    mouse_write(200);        /* 200 samples/sec */
+    mouse_read();            /* ACK */
+
     /* Enable data reporting */
     mouse_write(0xF4);
     mouse_read();            /* ACK */
+
+    /* Center the cursor on screen */
+    mouse_x = FB_WIDTH / 2;
+    mouse_y = FB_HEIGHT / 2;
 }
 
 void mouse_irq(void) {
@@ -111,6 +121,13 @@ void mouse_irq(void) {
 
         /* Discard if overflow */
         if (mouse_packet[0] & 0xC0) break;
+
+        /* Apply gentle acceleration for fast movements */
+        s32 abs_dx = dx < 0 ? -dx : dx;
+        s32 abs_dy = dy < 0 ? -dy : dy;
+
+        if (abs_dx > 10) dx = dx * 2;
+        if (abs_dy > 10) dy = dy * 2;
 
         mouse_x += dx;
         mouse_y -= dy;  /* Invert Y */
