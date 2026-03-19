@@ -37,7 +37,7 @@ GUI_C_SRCS = src/gui/event.c src/gui/window.c src/gui/desktop.c src/gui/terminal
 
 LIB_C_SRCS = src/lib/string.c
 
-APPS_C_SRCS = src/apps/calculator.c
+APPS_C_SRCS = src/apps/calculator.c src/apps/editor.c
 
 ALL_C_SRCS = $(KERNEL_C_SRCS) $(MM_C_SRCS) $(ARCH_C_SRCS) $(DRIVER_C_SRCS) \
              $(FS_C_SRCS) $(PROC_C_SRCS) $(DISPLAY_C_SRCS) $(SHELL_C_SRCS) \

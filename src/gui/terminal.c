@@ -128,7 +128,9 @@ void terminal_init(void) {
     /* Create terminal window via window server */
     int win_w = TERM_COLS * FONT_WIDTH + 2 * WM_BORDER_WIDTH;
     int win_h = TERM_ROWS * FONT_HEIGHT + WM_TITLE_HEIGHT + WM_BORDER_WIDTH;
-    term_handle = winsrv_create(0, "Terminal", 4, 4, win_w, win_h);
+    int x = (FB_WIDTH - win_w) / 2;
+    int y = (FB_HEIGHT - win_h) / 2;
+    term_handle = winsrv_create(0, "Terminal", x, y, win_w, win_h);
     if (term_handle != WIN_HANDLE_INVALID) {
         term_window = winsrv_get_window(term_handle);
         if (term_window) {
@@ -269,4 +271,18 @@ int terminal_readline(char *buf, int max_len) {
 
 window_t *terminal_get_window(void) {
     return term_window;
+}
+
+void terminal_open(void) {
+    if (term_window) {
+        /* Terminal already exists - focus it */
+        if (term_handle != WIN_HANDLE_INVALID) {
+            if (term_window->minimized)
+                wm_unminimize_window(term_window);
+            winsrv_focus(term_handle);
+        }
+    } else {
+        /* First time - create the terminal */
+        terminal_init();
+    }
 }

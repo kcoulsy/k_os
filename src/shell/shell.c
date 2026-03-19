@@ -12,6 +12,7 @@
 #include "string.h"
 #include "port.h"
 #include "calculator.h"
+#include "editor.h"
 
 #define MAX_CMD_LEN   256
 #define MAX_ARGS      16
@@ -96,6 +97,7 @@ static void cmd_touch(int argc, char **argv);
 static void cmd_mkdir(int argc, char **argv);
 static void cmd_rm(int argc, char **argv);
 static void cmd_calc(int argc, char **argv);
+static void cmd_edit(int argc, char **argv);
 
 typedef struct {
     const char *name;
@@ -118,6 +120,7 @@ static const shell_command_t commands[] = {
     { "reboot",   "Reboot the system",           cmd_reboot   },
     { "shutdown", "Shut down the system",        cmd_shutdown },
     { "calc",     "Open calculator",             cmd_calc     },
+    { "edit",     "Open text editor",            cmd_edit     },
     { NULL, NULL, NULL }
 };
 
@@ -314,6 +317,23 @@ static void cmd_calc(int argc, char **argv) {
     (void)argc;
     (void)argv;
     calculator_open();
+}
+
+static void cmd_edit(int argc, char **argv) {
+    u8 col_err = VGA_COLOR(VGA_LTRED, VGA_BLACK);
+
+    if (argc < 2) {
+        console_print("Usage: edit <file>\n", col_err);
+        return;
+    }
+
+    char resolved[VFS_MAX_PATH_LEN];
+    if (shell_resolve_path(argv[1], resolved) != 0) {
+        console_print("edit: path too long\n", col_err);
+        return;
+    }
+
+    editor_open(resolved);
 }
 
 static void cmd_pwd(int argc, char **argv) {

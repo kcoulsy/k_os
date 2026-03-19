@@ -10,9 +10,9 @@
 #include "types.h"
 #include "window.h"
 
-/* Terminal dimensions (for a ~1012x740 content area at 8x16 font) */
-#define TERM_COLS  126
-#define TERM_ROWS  46
+/* Terminal dimensions (80x25 classic, ~640x400 content area at 8x16 font) */
+#define TERM_COLS  80
+#define TERM_ROWS  25
 
 /* Initialize the terminal and create its window */
 void terminal_init(void);
@@ -27,5 +27,8 @@ int terminal_readline(char *buf, int max_len);
 
 /* Get the terminal window */
 window_t *terminal_get_window(void);
+
+/* Open/focus the terminal (creates if not yet initialized) */
+void terminal_open(void);
 
 #endif

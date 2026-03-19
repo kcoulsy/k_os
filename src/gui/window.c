@@ -475,22 +475,28 @@ static void draw_window(window_t *win) {
         u32 ic = COL_TITLE_TEXT;
         int ox = mbx + 5, oy = win->y + 4;
         if (win->maximized) {
-            /* Restore icon: two overlapping rectangles */
-            /* Back rectangle (offset +2, -2) */
-            for (int i = 0; i < 8; i++) {
-                fb_put_pixel(ox + 2 + i, oy, ic);
-                fb_put_pixel(ox + 2 + i, oy + 7, ic);
+            /* Restore icon: two overlapping rectangles (8x8 each, offset by 2px) */
+            /* Back rectangle (upper-right) */
+            for (int i = 0; i < 7; i++) {
+                fb_put_pixel(ox + 3 + i, oy, ic);      /* top */
+                fb_put_pixel(ox + 3 + i, oy + 1, ic);  /* thick top */
             }
-            fb_put_pixel(ox + 2, oy + 1, ic);
-            fb_put_pixel(ox + 9, oy + 1, ic);
-            /* Front rectangle */
-            for (int i = 0; i < 8; i++) {
-                fb_put_pixel(ox + i, oy + 4, ic);
-                fb_put_pixel(ox + i, oy + 11, ic);
+            for (int j = 0; j <= 6; j++) {
+                fb_put_pixel(ox + 9, oy + j, ic);      /* right side */
             }
-            for (int j = 4; j <= 11; j++) {
-                fb_put_pixel(ox, oy + j, ic);
-                fb_put_pixel(ox + 7, oy + j, ic);
+            fb_put_pixel(ox + 3, oy + 2, ic);          /* left side stub */
+            /* Bottom stub visible below front rect */
+            for (int i = 7; i <= 9; i++)
+                fb_put_pixel(ox + i, oy + 6, ic);
+            /* Front rectangle (lower-left) */
+            for (int i = 0; i < 8; i++) {
+                fb_put_pixel(ox + i, oy + 3, ic);       /* top */
+                fb_put_pixel(ox + i, oy + 4, ic);       /* thick top */
+                fb_put_pixel(ox + i, oy + 10, ic);      /* bottom */
+            }
+            for (int j = 3; j <= 10; j++) {
+                fb_put_pixel(ox, oy + j, ic);           /* left */
+                fb_put_pixel(ox + 7, oy + j, ic);       /* right */
             }
         } else {
             /* Maximize icon: single rectangle outline */
