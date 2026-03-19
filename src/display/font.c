@@ -6,6 +6,7 @@
  */
 
 #include "font.h"
+#include "framebuffer.h"
 
 /* 8x16 VGA font data - 128 ASCII characters, 16 bytes each */
 static const u8 font_data[128][16] = {
@@ -145,11 +146,20 @@ void font_draw_char(u32 *buf, u32 buf_pitch, int x, int y,
     if (idx >= 128) idx = '?';
     const u8 *glyph = font_data[idx];
 
+    /* Determine the buffer dimensions from pitch (assumes 32bpp) */
+    int buf_w = (int)(buf_pitch / 4);
+    int buf_h = (int)(fb_height);  /* use screen height as safe limit */
+
     for (int row = 0; row < FONT_HEIGHT; row++) {
-        u32 *dst = (u32 *)((u8 *)buf + (y + row) * buf_pitch) + x;
+        int py = y + row;
+        if (py < 0) continue;
+        if (py >= buf_h) break;
+        u32 *dst = (u32 *)((u8 *)buf + py * buf_pitch);
         u8 bits = glyph[row];
         for (int col = 0; col < FONT_WIDTH; col++) {
-            dst[col] = (bits & (0x80 >> col)) ? fg : bg;
+            int px = x + col;
+            if (px < 0 || px >= buf_w) continue;
+            dst[px] = (bits & (0x80 >> col)) ? fg : bg;
         }
     }
 }

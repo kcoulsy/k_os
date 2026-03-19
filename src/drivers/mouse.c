@@ -122,13 +122,6 @@ void mouse_irq(void) {
         /* Discard if overflow */
         if (mouse_packet[0] & 0xC0) break;
 
-        /* Apply gentle acceleration for fast movements */
-        s32 abs_dx = dx < 0 ? -dx : dx;
-        s32 abs_dy = dy < 0 ? -dy : dy;
-
-        if (abs_dx > 10) dx = dx * 2;
-        if (abs_dy > 10) dy = dy * 2;
-
         mouse_x += dx;
         mouse_y -= dy;  /* Invert Y */
 

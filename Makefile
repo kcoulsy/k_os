@@ -3,7 +3,7 @@ CC = tools/i686-elf/bin/i686-elf-gcc
 LD = tools/i686-elf/bin/i686-elf-ld
 QEMU = qemu-system-i386
 
-CFLAGS = -ffreestanding -Wall -Wextra -std=c11 \
+CFLAGS = -ffreestanding -O2 -Wall -Wextra -std=c11 \
          -Isrc/include -Isrc/kernel -Isrc/mm -Isrc/arch \
          -Isrc/drivers -Isrc/fs -Isrc/proc -Isrc/display \
          -Isrc/shell -Isrc/lib -Isrc/gui
@@ -89,7 +89,7 @@ $(OS_IMAGE): $(BOOT_BIN) $(KERNEL_BIN)
 	truncate -s 66048 $@
 
 run: $(OS_IMAGE)
-	$(QEMU) -drive format=raw,file=$(OS_IMAGE),if=floppy,index=0 -drive format=raw,file=images/disk.img,if=ide,index=0 -boot a
+	$(QEMU) -drive format=raw,file=$(OS_IMAGE),if=floppy,index=0 -drive format=raw,file=images/disk.img,if=ide,index=0 -boot a -machine usb=off
 
 clean:
 	rm -rf build

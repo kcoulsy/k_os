@@ -101,11 +101,12 @@ void fb_fill_rect(int x, int y, int w, int h, u32 color) {
     int y0 = y < 0 ? 0 : y;
     int x1 = (x + w) > FB_WIDTH ? FB_WIDTH : (x + w);
     int y1 = (y + h) > FB_HEIGHT ? FB_HEIGHT : (y + h);
+    if (x0 >= x1 || y0 >= y1) return;
 
     for (int row = y0; row < y1; row++) {
         u32 *line = (u32 *)((u8 *)fb_back + row * fb_back_pitch) + x0;
         /* Use rep stosl for fast u32 fill */
-        u32 count = x1 - x0;
+        u32 count = (u32)(x1 - x0);
         __asm__ volatile(
             "cld\n\t"
             "rep stosl"
@@ -135,7 +136,14 @@ void fb_blit(int x, int y, int w, int h, const u32 *pixels) {
     }
 }
 
-/* Convert a row of 32bpp pixels to 24bpp and write to destination */
+/*
+ * Convert a row of 32bpp pixels to 24bpp into a regular-memory buffer.
+ * We NEVER write byte-by-byte directly to the MMIO framebuffer because
+ * each uncached write is extremely slow.  Instead we build the 24bpp row
+ * in this fast buffer and then memcpy() it to MMIO in one shot.
+ */
+static u8 row_buf[4096 * 3] __attribute__((aligned(4)));  /* up to 4096 px wide */
+
 static void row_32to24(u8 *dst, const u32 *src, int count) {
     for (int i = 0; i < count; i++) {
         u32 px = src[i];
@@ -154,11 +162,12 @@ void fb_swap(void) {
             memcpy(dst, src, fb_width * 4);
         }
     } else {
-        /* 24bpp: convert each row from 32bpp back buffer to 24bpp hardware */
+        /* 24bpp: convert to fast buffer first, then single memcpy to MMIO */
         for (u32 row = 0; row < fb_height; row++) {
             const u32 *src = (const u32 *)((u8 *)fb_back + row * fb_back_pitch);
             u8 *dst = (u8 *)fb_real + row * fb_hw_pitch;
-            row_32to24(dst, src, fb_width);
+            row_32to24(row_buf, src, fb_width);
+            memcpy(dst, row_buf, fb_width * 3);
         }
     }
 }
@@ -180,7 +189,8 @@ void fb_swap_rect(int x, int y, int w, int h) {
         for (int row = 0; row < h; row++) {
             u8 *dst = (u8 *)fb_real + (y + row) * fb_hw_pitch + x * 3;
             const u32 *src = (const u32 *)((u8 *)fb_back + (y + row) * fb_back_pitch) + x;
-            row_32to24(dst, src, w);
+            row_32to24(row_buf, src, w);
+            memcpy(dst, row_buf, w * 3);
         }
     }
 }
